@@ -27,7 +27,7 @@ internal sealed class CapturePlanTools(
     private const string ArgumentsChanged = "The arguments changed since the preview. Send the same arguments as the preview, or preview again.";
 
     [McpServerTool(Name = "capture_plan"), McpScope(McpScopes.Write, PreviewScope = McpScopes.Read), McpPayload]
-    [Description("Put a plan for several agents in the backlog: a feature (an existing one by key, or a new one), its stories (one per lane of a wave) and their tasks (one per agent brief), with the shared branch, the common brief and the plan document attached to the feature. A call without a plan comes back as a preview and a plan, with any warnings about the plan's shape; call again with the same arguments and that plan to create exactly what was previewed in one go; changed arguments are refused. When the plan is already in a file or is over about 20 KB, upload it with create_payload_upload (curl -T) and pass payload instead of the arguments; the same payload serves the preview and the apply. Follow planning_guide when you write the plan.")]
+    [Description("Put a plan for several agents in the backlog: a feature (an existing one by key, or a new one) with its measure, its stories (one per lane of a wave) and their tasks (one per agent brief), with the shared branch, the common brief and the plan document attached to the feature. A call without a plan comes back as a preview and a plan, with any warnings about the plan's shape; call again with the same arguments and that plan to create exactly what was previewed in one go; changed arguments are refused. When the plan is already in a file or is over about 20 KB, upload it with create_payload_upload (curl -T) and pass payload instead of the arguments; the same payload serves the preview and the apply. Follow planning_guide when you write the plan.")]
     public async Task<CallToolResult> CapturePlan(
         [Description("The feature the plan lands under.")] CapturePlanFeature? feature = null,
         [Description("The git branch every agent of the plan pushes to.")] string? shared_branch = null,
@@ -44,7 +44,7 @@ internal sealed class CapturePlanTools(
         await access.RequireAsync(resolved.Id, ProjectRole.Member, cancellationToken);
         if (feature is null)
         {
-            throw ApiException.Validation("Pass the feature: a key, or a title and goal. Or upload it with create_payload_upload and pass payload.", "feature");
+            throw ApiException.Validation("Pass the feature: a key, or a title, goal and measure. Or upload it with create_payload_upload and pass payload.", "feature");
         }
         if (stories is null)
         {
@@ -87,6 +87,8 @@ internal sealed class CapturePlanTools(
                     throw ApiException.Validation(ArgumentsChanged, "plan");
                 }
 
+                // The Feature's measure can be cleared after the preview.
+                ThrowOnErrors([.. MeasureMissing(feature, existing)]);
                 done = await writer.ApplyAsync(sealedPlan.PlanId, resolved.Id, input, existing, cancellationToken);
             }
 
@@ -95,7 +97,7 @@ internal sealed class CapturePlanTools(
         }
 
         var target = await targets.ResolveAsync(feature, resolved.Id, cancellationToken);
-        var findings = rules.Check(input);
+        IReadOnlyList<PlanFinding> findings = [.. rules.Check(input), .. MeasureMissing(feature, target)];
         var inTokens = await estimates.UnitAsync(resolved.Id, cancellationToken) == EstimateUnit.Tokens;
         if (inTokens)
         {
@@ -124,6 +126,10 @@ internal sealed class CapturePlanTools(
             envelope.Seal(PlanKind, resolved.Id, new CapturePlanSeal(CapturePlanDigest.Of(input), target?.Id, Guid.NewGuid())), (int)PlanEnvelope.Lifetime.TotalMinutes);
         return PlanningReply.Of(preview, $"Preview of the plan for {resolved.Key}; nothing is created yet. Call capture_plan again with the same arguments and the `plan` value from the JSON below to create it.");
     }
+
+    // An existing Feature needs a measure too: its own or the plan's. The shape rules ask a new one for it.
+    private static IEnumerable<PlanFinding> MeasureMissing(CapturePlanFeature feature, CapturePlanTarget? existing)
+        => existing is { HasMeasure: false } && feature.Measure is null ? [PlanShapeRules.MeasureMissing] : [];
 
     // What the tasks' sizes add up to, as an estimate that is a sum. The rules have passed, so every task has a size.
     private static McpEstimate Total(IReadOnlyList<CapturePlanTask> tasks)

@@ -36,8 +36,8 @@ public partial class SprintDemoPromptFilesTests
         var named = Files.Select(file => file.Text).Append(Template).SelectMany(text => MarkdownName().Matches(text)).Select(match => match.Groups[1].Value).ToList();
 
         named.ShouldNotBeEmpty();
-        // script.md is a file the agent writes, not one it opens.
-        named.Where(name => name != "script.md" && !names.Contains(name)).ShouldBeEmpty();
+        // script.md and screens.md are files the agent writes, not ones it opens.
+        named.Where(name => name is not ("script.md" or "screens.md") && !names.Contains(name)).ShouldBeEmpty();
     }
 
     [TestCase(DemoPromptChannel.Handover)]

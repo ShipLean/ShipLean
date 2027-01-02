@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ShipLean.Application.Features.Demos.Feature.Prompt;
 using ShipLean.Application.Features.Demos.Prompt;
+using ShipLean.Application.Features.Demos.Upload;
 using ShipLean.Contracts.Demos;
 using ShipLean.Contracts.Demos.Assets;
 using ShipLean.Contracts.Prompts;
@@ -63,7 +65,7 @@ public partial class FeatureDemoPromptTests
         text.ShouldStartWith("# Make the demo video for Feature SHIP-101\n");
         text.ShouldContain("**One part:** eight chapters, in this order: Introduction, Why we built it, Before and after, Walkthrough, How it works, "
                            + "How the agents built it, What we learned, The measure.");
-        text.ShouldContain("Aim for about 4 minutes for one part, and longer when there are more. That is a guide, not a limit.");
+        text.ShouldContain("Aim for about 4 minutes for one part, and longer when there are more parts or many new screens. That is a guide, not a limit.");
         text.ShouldContain("**Leave a section out when the data has nothing for it.**");
         DataOf(text).Parts.Select(part => part.Key).ShouldBe(["SHIP-101"]);
     }
@@ -101,7 +103,7 @@ public partial class FeatureDemoPromptTests
             var text = Render(Fixture("feature-demo-data-over-limit.json"), channel, assets);
 
             (text + FileTexts).ShouldNotContain("{{");
-            text.ShouldContain($"-F video=@demo.mp4 '{UploadUrl}'");
+            text.ShouldContain($"-F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '{UploadUrl}'");
             text.ShouldContain("over 200 MB");
             text.ShouldContain("`BAU-7`");
             text.ShouldContain("<svg id=\"default-logo\"/>");
@@ -124,7 +126,8 @@ public partial class FeatureDemoPromptTests
 
     // A demo starts soon after its Feature finishes, so these sentences decide what most demos say about results.
     [TestCase("A part is finished when its `state` is the same as `parts[0].state`.")]
-    [TestCase("Give its measure alone and say that the Feature is still being worked on.")]
+    [TestCase("Give its measure and any result, and say that the Feature is still being worked on.")]
+    [TestCase("A measure naming no event is given alone.")]
     [TestCase("Counting starts the day after `finishedOn` and ends yesterday.")]
     [TestCase("So the number of full days is today's date minus `finishedOn`, minus 1.")]
     [TestCase("Each measure needs 7 full days, or the period it names when that is longer.")]
@@ -132,7 +135,7 @@ public partial class FeatureDemoPromptTests
     [TestCase("Show the numbers from before as the starting point:")]
     [TestCase("Say what will be measured, and the day it can be judged: `finishedOn` plus the days the measure needs, plus 1.")]
     [TestCase("Show no numbers from `finishedOn` or later. Draw no conclusion, no trend and no fall to zero.")]
-    [TestCase("The comparison before is always the same number of full days")]
+    [TestCase("The comparison before has as many full days as since `finishedOn`.")]
     [TestCase("Nothing since the finish is not a fall to zero")]
     [TestCase("A measure that is too early to tell (step 3) has only the numbers from before.")]
     [TestCase("**When no part has a `measure`, the introduction says nothing about the analytics.**")]
@@ -141,6 +144,65 @@ public partial class FeatureDemoPromptTests
     public void Render_ShouldGiveTheRule(string sentence)
     {
         Render(OneFeature()).ShouldContain(sentence);
+    }
+
+    // The six things Joel asked both demos for (SHIP-3322). The shared sections are held to the sprint prompt's words below.
+    [TestCase("**Then write `screens.md`, before you start a copy and before the narration.**")]
+    [TestCase("**Every new or changed screen is seen in the video.** A card, a list or a diagram never stands in for a screen.")]
+    [TestCase("Write no narration and make no slide or voice until every screen in `screens.md` has its file.")]
+    [TestCase("**Time follows size.** The Feature with the most new screens gets the most footage")]
+    [TestCase("every new screen is filmed before you write a word of narration (step 7), so a limit on time or turns can't cost you the screens.")]
+    [TestCase("When you can start subagents (the `Agent` tool), you don't film.")]
+    [TestCase("Record every clip that `screens.md` names.")]
+    [TestCase("**Compare `screens.md` with the finished video, row by row.**")]
+    [TestCase("A screen that only a card, a list or a line of text names is not shown: film it now.")]
+    [TestCase("**Anything that belongs on a phone goes in a phone casing**, whether it is a recording, a screenshot or a mock-up")]
+    [TestCase("`plan.timing.execution.builtLabel` with the day of `builtEnd`, with the unit as a word: \"Built in 2 hours on 17 December\"")]
+    [TestCase("**The headline and the bars must agree.**")]
+    [TestCase("`leftOpen` is time after the work was done, so it is never part of the build time")]
+    [TestCase("\"We're measuring X. Today it's A, and we want B by this date.\"")]
+    [TestCase("When it holds a result, show that too")]
+    [TestCase("The one exception is a result recorded in `measure`")]
+    [TestCase("read `thumbnail.md` and make `thumbnail.png`. Its title is the Feature's short name and \"demo\", on two lines of at most 12 characters each.")]
+    [TestCase("The biggest Feature is the part with the most clips, or else the most stories.")]
+    [TestCase("With no `thumbnail.png`, take `-F thumbnail=@thumbnail.png` out of the command, or `curl` fails.")]
+    [TestCase("`features` has one entry for each part, taken from `screens.md`; the upload is refused without it. With one part, it still has one entry, for `feature.key`.")]
+    [TestCase("`clips` counts its new or changed screens that a recording shows working, never a before: one recording of 3 screens counts 3.")]
+    public void Render_ShouldAskForWhatTheSprintDemoAsksFor(string sentence)
+    {
+        Render(OneFeature()).ShouldContain(sentence);
+    }
+
+    [TestCase("to confirm")]
+    [TestCase("calendarDays")]
+    [TestCase("end to end")]
+    [TestCase("mobile change")]
+    [TestCase("phone frame")]
+    public void Template_ShouldNotSay(string words)
+    {
+        (Template + FileTexts).ShouldNotContain(words, Case.Insensitive);
+    }
+
+    [Test]
+    public void Template_ShouldBeUnderThirtyTwoKilobytes()
+    {
+        var bytes = Encoding.UTF8.GetByteCount(Template);
+
+        bytes.ShouldBeGreaterThan(8 * 1024);
+        bytes.ShouldBeLessThan(32 * 1024);
+    }
+
+    // The code that reads the upload reads the prompt's example, so a field name can't drift from it.
+    [Test]
+    public void Template_WhenItShowsChaptersJson_ShouldBeAFileTheUploadAccepts()
+    {
+        var example = Template.Split('\n').Single(line => line.StartsWith("{ \"durationSeconds\"", StringComparison.Ordinal));
+
+        var file = DemoChaptersFile.Parse(Encoding.UTF8.GetBytes(example));
+
+        file.Features.ShouldNotBeNull().Select(feature => feature.Key).ShouldBe(["KEY-1", "KEY-2"]);
+        file.Chapters.Select(chapter => chapter.FeatureKey).ShouldBe([null, "KEY-1", "KEY-2"]);
+        Template.ShouldContain($"at most {DemoChaptersFile.MaxReasonLength} characters");
     }
 
     [Test]
@@ -159,7 +221,8 @@ public partial class FeatureDemoPromptTests
 
     // Backquoted words shaped like a field name that are not one: voices, outcomes, commands, file and chapters.json names.
     private static readonly string[] NotDataFields =
-        ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey"];
+        ["analytics", "anna", "cosette", "curl", "notSetUp", "page.request", "read", "stuart_bell", "unreachable", "yuv420p", "durationSeconds", "featureKey",
+         "features", "screensChanged", "screens", "clips", "pictures", "noClipsReason"];
 
     // The names the text gives in backquotes that the serialized data does not hold. A dotted name is a path, from the data or from a part.
     private static List<string> MissingFields(string text)
@@ -260,8 +323,10 @@ public partial class FeatureDemoPromptTests
 
     // The writing rules and the tool steps are the sprint demo's: a change to one is made to both.
     [TestCase("### Talk about the product, not the video", "### The audio")]
-    [TestCase("### Make the local copy look lived in", "## 6. Tools")]
+    [TestCase("### Give every screen the data it shows", "## 6. Tools")]
     [TestCase("### Show an API or a job as code", "### Be specific")]
+    [TestCase("- **The headline is the build time:**", "- **Why each big delay happened**")]
+    [TestCase("### The frame follows the screen", "## 9. Slides")]
     [TestCase("## 10. Branding", "## 11. Assembly")]
     public void Template_ShouldKeepTheSharedSectionsInTheSprintsWords(string from, string to)
     {

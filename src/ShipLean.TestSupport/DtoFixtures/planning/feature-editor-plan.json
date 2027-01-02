@@ -2,7 +2,14 @@
   "feature": {
     "title": "The richer Feature editor: fields, attachments, links",
     "goal": "A Feature carries its goal, status, attachments and links in one editor.",
-    "description": "The Feature editor grows from a title and description into the place a feature is run from.\n\n## Contracts\n\n**C1 — Feature fields.** goal, status_line, slug and started_on on the Feature, read and written by the API.\n\n**C2 — Attachments.** list, upload, replace by name and remove, on the Feature.\n\n**C3 — Links.** a link has a title, a kind and a target; the server resolves its preview.\n\n**C4 — Editor shell.** one panel per lane, each loading its own data.\n"
+    "description": "The Feature editor grows from a title and description into the place a feature is run from.\n\n## Contracts\n\n**C1 — Feature fields.** goal, status_line, slug and started_on on the Feature, read and written by the API.\n\n**C2 — Attachments.** list, upload, replace by name and remove, on the Feature.\n\n**C3 — Links.** a link has a title, a kind and a target; the server resolves its preview.\n\n**C4 — Editor shell.** one panel per lane, each loading its own data.\n",
+    "measure": {
+      "what": "Features whose goal and status are edited in the editor",
+      "today": "0 a week",
+      "target": "10 a week",
+      "by": "30 Nov 2026",
+      "source": "the work item history table"
+    }
   },
   "shared_branch": "feat/2-feature-editor",
   "common_brief": "You are one implementer on the Feature editor plan, working alone in your own worktree.\n\n## Rules\n\n- Read your brief and the Contracts section of the Feature first.\n- Commit small; push to the shared branch after each green step.\n- If a contract is wrong, stop and report. Never work around it.\n\n## Report\n\nReport with report_task when you are done, blocked or partial.\n",

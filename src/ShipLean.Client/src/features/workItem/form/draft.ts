@@ -1,8 +1,10 @@
 import type { ChecklistItem, LinkType, LinkValue } from '@shiplean/core/api/persisted';
 import type { FeatureHealth } from '@shiplean/core/api/screens';
 import type { SprintRef, StateRef, UserRef } from '@shiplean/core/api/refs';
+import { draftMeasureOf, measureToSend } from '../../feature/measure/measureDraft';
 import type {
   AutoLinkDto,
+  FeatureMeasure,
   LinkCardDto,
   LinkDto,
   LinkMeetingDto,
@@ -63,6 +65,8 @@ export interface Draft {
   tags: string[];
   /** Feature only, like statusLine: '' on every other type. */
   goal: string;
+  /** Feature only: null on every other type, and on a Feature with none. */
+  measure: FeatureMeasure | null;
   statusLine: string;
   /** Feature only, like statusLine: null on every other type. */
   health: FeatureHealth | null;
@@ -85,6 +89,7 @@ export const draftFields: readonly DraftField[] = [
   'statusLine',
   'health',
   'goal',
+  'measure',
   'description',
   'acceptanceCriteria',
   'reproSteps',
@@ -106,6 +111,7 @@ export const fieldLabels: Record<DraftField, string> = {
   statusLine: 'Status',
   health: 'Health',
   goal: 'Goal',
+  measure: 'Measure',
   description: 'Description',
   acceptanceCriteria: 'Acceptance criteria',
   reproSteps: 'Repro steps',
@@ -131,6 +137,7 @@ export function draftOf(item: WorkItemDto): Draft {
     parent: item.parent,
     tags: item.tags,
     goal: item.goal,
+    measure: draftMeasureOf(item.measure ?? null),
     statusLine: item.statusLine,
     health: item.health,
     links: item.links.map(draftLinkOf),
@@ -204,6 +211,7 @@ export function changesOf(base: Draft, draft: Draft): WorkItemChanges {
     parent: changed.has('parent') ? set(draft.parent?.id ?? null) : null,
     tags: changed.has('tags') ? set(draft.tags) : null,
     goal: changed.has('goal') ? set(draft.goal) : null,
+    measure: changed.has('measure') ? set(measureToSend(draft.measure)) : null,
     statusLine: changed.has('statusLine') ? set(draft.statusLine) : null,
     health: changed.has('health') ? set(draft.health) : null,
     addLinks: links.add,

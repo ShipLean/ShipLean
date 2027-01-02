@@ -38,8 +38,8 @@ public sealed class DemoYouTubePublisher(
 
     private sealed record File(Guid Id, long SizeBytes);
 
-    // How a claim ended, for the demo's row. Thumbnail is whether the published video got the demo's.
-    private sealed record Outcome(string State, string? Failure = null, string? VideoId = null, string? Privacy = null, string? Warning = null, bool Thumbnail = false);
+    // How a claim ended, for the demo's row.
+    private sealed record Outcome(string State, string? Failure = null, string? VideoId = null, string? Privacy = null);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -141,16 +141,20 @@ public sealed class DemoYouTubePublisher(
     private const string FinishSprintSql =
         """
         UPDATE sprint SET demo_youtube_state = @state, demo_youtube_failure = @failure, demo_youtube_video_id = @videoId,
-                          demo_youtube_privacy = @privacy, demo_youtube_warning = @warning, demo_youtube_attempted_at = @now
+                          demo_youtube_privacy = @privacy, demo_youtube_warning = NULL, demo_youtube_attempted_at = @now
         WHERE id = @id AND demo_youtube_state = 'pending' AND demo_video_attachment_id IS NOT DISTINCT FROM @attachmentId
         """;
 
     private const string FinishFeatureSql =
         """
         UPDATE feature_demo SET youtube_state = @state, youtube_failure = @failure, youtube_video_id = @videoId,
-                                youtube_privacy = @privacy, youtube_warning = @warning, youtube_attempted_at = @now
+                                youtube_privacy = @privacy, youtube_warning = NULL, youtube_attempted_at = @now
         WHERE feature_id = @id AND youtube_state = 'pending' AND video_attachment_id IS NOT DISTINCT FROM @attachmentId
         """;
+
+    // Only while the row still holds the video the warning is about: a remake has cleared its id.
+    private const string WarnSprintSql = "UPDATE sprint SET demo_youtube_warning = @warning WHERE id = @id AND demo_youtube_video_id = @videoId";
+    private const string WarnFeatureSql = "UPDATE feature_demo SET youtube_warning = @warning WHERE feature_id = @id AND youtube_video_id = @videoId";
 
     private const string ReleaseSprintSql = "UPDATE sprint SET demo_youtube_attempted_at = NULL WHERE id = @id AND demo_youtube_state = 'pending'";
     private const string ReleaseFeatureSql = "UPDATE feature_demo SET youtube_attempted_at = NULL WHERE feature_id = @id AND youtube_state = 'pending'";
@@ -176,14 +180,12 @@ public sealed class DemoYouTubePublisher(
         try
         {
             var sent = await SendAsync(scope.ServiceProvider, claimed, channel, video, files, cancellationToken);
-            // The video is up, so a stopping host still records it: given back, the demo would be sent a second time. The client's own limit bounds the thumbnail.
-            var warning = claimed.ThumbnailId is { } thumbnailId
-                ? await YouTubeThumbnail.SetAsync(scope.ServiceProvider, sent, thumbnailId, logger, CancellationToken.None)
-                : null;
-            await FinishAsync(
-                claimed,
-                new Outcome("published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant(), warning, claimed.ThumbnailId is not null && warning is null),
-                CancellationToken.None);
+            // The video is up, so it is recorded before anything else and even by a stopping host: a demo left pending is sent a second time.
+            if (await FinishAsync(claimed, new Outcome("published", null, sent.VideoId, sent.Privacy.ToString().ToLowerInvariant()), CancellationToken.None))
+            {
+                await ThumbnailAsync(scope.ServiceProvider, claimed, sent);
+            }
+
             logger.LogInformation("The demo of {Owner} {OwnerId} was forwarded to YouTube as {YouTubeVideoId}", claimed.Owner, claimed.Id, sent.VideoId);
             return true;
         }
@@ -194,6 +196,29 @@ public sealed class DemoYouTubePublisher(
             return false;
         }
     }
+
+    // The demo's thumbnail, when it has one, on the video just recorded, and then the send's usage event, which says whether it was set. Not cancelled by
+    // a stopping host, which has nothing left to send again; the client's own limit bounds it.
+    private async Task ThumbnailAsync(IServiceProvider services, Claimed claimed, YouTubeSend.Sent sent)
+    {
+        var warning = claimed.ThumbnailId is { } thumbnailId ? await YouTubeThumbnail.SetAsync(services, sent, thumbnailId, logger, CancellationToken.None) : null;
+        if (warning is not null)
+        {
+            await using (var connection = await dataSource.OpenConnectionAsync(CancellationToken.None))
+            {
+                await connection.ExecuteAsync(claimed.OfFeature ? WarnFeatureSql : WarnSprintSql, new { claimed.Id, sent.VideoId, warning });
+            }
+
+            await events.PublishAsync(claimed.Changed);
+        }
+
+        TrackSend(claimed, UsageOutcome.Ok, new Dictionary<string, object> { [UsageProps.Thumbnail] = claimed.ThumbnailId is not null && warning is null });
+    }
+
+    private void TrackSend(Claimed claimed, UsageOutcome outcome, IReadOnlyDictionary<string, object> properties)
+        => usage.Track(new UsageEvent(
+            claimed.SentEvent, UsageSurface.System, UsageActor.System, claimed.ProjectId, 1, outcome, null, null, $"system:{nameof(DemoYouTubePublisher)}", time.GetUtcNow(),
+            properties));
 
     private async Task<YouTubeSend.Sent> SendAsync(
         IServiceProvider services, Claimed claimed, YouTubeSend.Channel channel, File video, IReadOnlyDictionary<Guid, File> files, CancellationToken cancellationToken)
@@ -241,7 +266,8 @@ public sealed class DemoYouTubePublisher(
     }
 
     // Writes the outcome, only while the demo still waits on the file this pass sent: a delivery that replaced it meanwhile has set its own state.
-    private async Task FinishAsync(Claimed claimed, Outcome outcome, CancellationToken cancellationToken)
+    // Returns whether it was written.
+    private async Task<bool> FinishAsync(Claimed claimed, Outcome outcome, CancellationToken cancellationToken)
     {
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         {
@@ -249,26 +275,23 @@ public sealed class DemoYouTubePublisher(
                 claimed.OfFeature ? FinishFeatureSql : FinishSprintSql,
                 new
                 {
-                    claimed.Id, outcome.State, outcome.Failure, outcome.VideoId, outcome.Privacy, outcome.Warning, now = time.GetUtcNow(), attachmentId = claimed.VideoId,
+                    claimed.Id, outcome.State, outcome.Failure, outcome.VideoId, outcome.Privacy, now = time.GetUtcNow(), attachmentId = claimed.VideoId,
                 },
                 cancellationToken: cancellationToken));
             if (saved == 0)
             {
                 logger.LogWarning("The demo of {Owner} {OwnerId} changed while it was being forwarded to YouTube, so the outcome ({State}) was not recorded", claimed.Owner, claimed.Id, outcome.State);
-                return;
+                return false;
             }
         }
 
-        if (outcome.State is "published" or "failed")
+        if (outcome.State == "failed")
         {
-            var published = outcome.State == "published";
-            usage.Track(new UsageEvent(
-                claimed.SentEvent, UsageSurface.System, UsageActor.System, claimed.ProjectId, 1, published ? UsageOutcome.Ok : UsageOutcome.Error,
-                null, null, $"system:{nameof(DemoYouTubePublisher)}", time.GetUtcNow(),
-                published ? new Dictionary<string, object> { [UsageProps.Thumbnail] = outcome.Thumbnail } : new Dictionary<string, object>()));
+            TrackSend(claimed, UsageOutcome.Error, new Dictionary<string, object>());
         }
 
         await events.PublishAsync(claimed.Changed);
+        return true;
     }
 
     // A host that is stopping gives the claim back, so the next one picks it up without waiting out the lease.

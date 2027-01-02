@@ -360,6 +360,7 @@ export function WorkItemForm({
               <FeatureForm
                 region={{
                   item,
+                  base: baseDraft,
                   draft,
                   dirty,
                   changed,

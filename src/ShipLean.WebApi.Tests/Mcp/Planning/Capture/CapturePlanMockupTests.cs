@@ -173,7 +173,7 @@ public class CapturePlanMockupTests : McpFixture
     private static (JsonObject Arguments, string Task) PlanOnFeature(string key, string mockupLine, string? repo = Repo)
     {
         var (arguments, task) = PlanWithFirstBrief(UiLine + mockupLine + "\n");
-        arguments["feature"] = new JsonObject { ["key"] = key };
+        arguments["feature"] = new JsonObject { ["key"] = key, ["measure"] = arguments["feature"]!["measure"]!.DeepClone() };
         if (repo is null)
         {
             arguments.Remove("repo");

@@ -1,4 +1,8 @@
-import type { SprintDemoAgentSaidDto, SprintDemoRunDto } from '@shiplean/core/api/demos';
+import type {
+  DemoNoticeDto,
+  SprintDemoAgentSaidDto,
+  SprintDemoRunDto,
+} from '@shiplean/core/api/demos';
 import type { ChipTone } from '../../components/Chip';
 
 export interface DemoBandLook {
@@ -25,4 +29,5 @@ export interface DemoStatusBandProps {
   blockedLabel: string | null;
   createWarning: string | null;
   analyticsWarning: string | null;
+  notices: DemoNoticeDto[];
 }

@@ -67,7 +67,7 @@ public class CreateFeatureDemoToolTests : FeatureDemoToolFixture
         result.GetProperty("upload_url").GetString().ShouldBe(UploadUrl);
         result.GetProperty("upload_expires_at").GetDateTimeOffset().ShouldBe(Expires);
         result.GetProperty("max_video_bytes").GetInt64().ShouldBe(157286400);
-        result.GetProperty("command").GetString().ShouldBe($"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 '{UploadUrl}'");
+        result.GetProperty("command").GetString().ShouldBe($"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '{UploadUrl}'");
         result.GetProperty("brand").GetProperty("logo_fallback_reason").GetString().ShouldBe("The logo is a fallback.");
         reply.Body.ShouldNotContain(HiddenKey);
         var call = _runs.Calls.ShouldHaveSingleItem();

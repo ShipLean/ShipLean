@@ -55,11 +55,73 @@ public class DemoWhyTests
     }
 
     [Test]
-    public void Extract_WhenMeasureWithToConfirm_ShouldKeepTheMarker()
+    public void Extract_WhenMeasureWithToConfirm_ShouldBeNoMeasure()
     {
         var parts = DemoWhy.Extract("## Why\n\nBecause.\n\n- **Measure (to confirm):** Checkout completion rate.\n\n## Plan\n");
 
-        parts.Measure.ShouldBe("Checkout completion rate. (to confirm)");
+        parts.ShouldBe(new DemoWhyParts("Because.", null));
+    }
+
+    [TestCase("- **Measure:** To confirm. Suggested: decks presented a week.")]
+    [TestCase("- **Measure:** Videos made a week. Usage measure to confirm.")]
+    [TestCase("- **Measure:** Completion rate (TO BE CONFIRMED).")]
+    [TestCase("- **Measure:** Completion rate, still to\n  confirm.")]
+    [TestCase("- **Measure:** TBD.")]
+    [TestCase("- **Measure:** _To confirm._")]
+    [TestCase("- **Measure:** *TBD*")]
+    [TestCase("- **Measure (TBC):** Completion rate.")]
+    [TestCase("- **Measure:** To confirm.\n\n  Perhaps decks a week, to confirm.")]
+    [TestCase("- **Measure:** To confirm.\r\n  Suggested: orders.")]
+    public void Extract_WhenMeasureSaysToConfirm_ShouldBeNoMeasureAndLeaveTheLineOut(string line)
+    {
+        var parts = DemoWhy.Extract($"## Why\n\nBecause.\n\n{line}");
+
+        parts.ShouldBe(new DemoWhyParts("Because.", null));
+    }
+
+    [TestCase("- **Measure:** Seconds to confirm a booking, from the events.", "Seconds to confirm a booking, from the events.")]
+    [TestCase("- **Measure (proposed):** Orders a week.", "Orders a week.")]
+    [TestCase("- **Measure**: Orders a week.", "Orders a week.")]
+    [TestCase("1. **Measure** Orders a week.", "Orders a week.")]
+    public void Extract_WhenTheMeasureIsDecided_ShouldGiveItAndLeaveTheLineOut(string line, string measure)
+    {
+        DemoWhy.Extract($"## Why\n\nBecause.\n\n{line}").ShouldBe(new DemoWhyParts("Because.", measure));
+    }
+
+    [TestCase("**Problem:** Slow. **Who:** Buyers. **Measure:** Orders a week.", "**Problem:** Slow. **Who:** Buyers.", "Orders a week.")]
+    [TestCase("We **measure twice** and cut once.", "We **measure twice** and cut once.", null)]
+    [TestCase("We can't **measure** this.\n\n- **Measure:** Orders a week.", "We can't **measure** this.", "Orders a week.")]
+    [TestCase("  - **Measure:** Orders a week.\n  - **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
+    [TestCase("- **Measure:** Orders a week.\r\n- **Who:** Buyers.", "- **Who:** Buyers.", "Orders a week.")]
+    [TestCase("**Measure:** Orders a week.\n### Risks\nNone.", "### Risks\nNone.", "Orders a week.")]
+    public void Extract_WhenTheMeasureStandsBesideOtherText_ShouldKeepTheRestOfTheWhy(string section, string why, string? measure)
+    {
+        DemoWhy.Extract($"## Why\n\n{section}").ShouldBe(new DemoWhyParts(why, measure));
+    }
+
+    [Test]
+    public void Extract_WhenMeasureHasLinesUnderIt_ShouldTakeThemOutOfTheWhy()
+    {
+        var parts = DemoWhy.Extract("## Why\n\n- **Problem:** Slow.\n- **Measure:** Orders a week.\n  From the table.\n  - to confirm: the period\n- **Who:** Buyers.");
+
+        parts.ShouldBe(new DemoWhyParts("- **Problem:** Slow.\n- **Who:** Buyers.", "Orders a week. From the table."));
+    }
+
+    [Test]
+    public void Extract_WhenTheWhyIsOnlyTheMeasure_ShouldHaveNoWhy()
+    {
+        var parts = DemoWhy.Extract("## Why\n\n**Measure:** Orders a week.");
+
+        parts.ShouldBe(new DemoWhyParts(null, "Orders a week."));
+    }
+
+    [TestCase(null)]
+    [TestCase("## Plan\n\nBuild it.")]
+    public void Extract_WhenTheFieldIsSetAndThereIsNoWhy_ShouldStillGiveItsLine(string? description)
+    {
+        var parts = DemoWhy.Extract(description, """{"what":"Orders","today":"3","target":"40","by":"31 Dec 2026","source":"the orders table","result":null}""");
+
+        parts.ShouldBe(new DemoWhyParts(null, "Orders · today 3 · target 40 · by 31 Dec 2026 · from the orders table"));
     }
 
     [Test]

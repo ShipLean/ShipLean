@@ -4,6 +4,7 @@ using Npgsql;
 using ShipLean.Application.Features.Demos.Data;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Demos;
+using ShipLean.Contracts.WorkItems;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Builders;
 using ShipLean.TestSupport.Fixtures;
@@ -129,6 +130,54 @@ public class SprintDemoEarlierResultsTests : ApiFixture
         var data = await world.ReadAsync();
 
         data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldBeNull();
+        data.Truncated.ShouldBeFalse();
+    }
+
+    [TestCase(DemoMeasures.FieldOnly)]
+    [TestCase(DemoMeasures.DescriptionOnly)]
+    [TestCase(DemoMeasures.Both)]
+    [TestCase(DemoMeasures.SuggestedOnly)]
+    [TestCase(DemoMeasures.UsageToConfirm)]
+    [TestCase(DemoMeasures.Neither)]
+    public async Task EarlierResults_ShouldTakeTheMeasureFromTheFieldElseTheDescriptionAndNeverAPlaceholder(string source)
+    {
+        var (description, field, expected) = DemoMeasures.Case(source);
+        await using var world = await WorldWithThreeSprintsBackAsync();
+        var feature = await world.FinishedAsync("Reporting", At(1, 28), description: description);
+        await DemoMeasures.SaveAsync(Host.Services, feature, field);
+        // Saving moves nothing, but the Feature has to stay finished two sprints back.
+        await world.StateChangedAsync(feature, At(1, 28));
+
+        var data = await world.ReadAsync();
+
+        data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldBe(expected);
+    }
+
+    [Test]
+    public async Task EarlierResults_WhenTheFieldHasAResult_ShouldCarryItInTheLine()
+    {
+        await using var world = await WorldWithThreeSprintsBackAsync();
+        var feature = await world.FinishedAsync("Reporting", At(1, 28));
+        await DemoMeasures.SaveAsync(Host.Services, feature, DemoMeasures.Field with { Result = new FeatureMeasureResult("7 a week", new DateOnly(2026, 2, 20), true) });
+
+        var data = await world.ReadAsync();
+
+        data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldBe($"{DemoMeasures.FieldLine} · result 7 a week on 2026-02-20, met");
+    }
+
+    // The result is the last part of the line, so a cut would lose the one thing this chapter is for.
+    [Test]
+    public async Task EarlierResults_WhenTheFieldIsLong_ShouldKeepItsResult()
+    {
+        await using var world = await WorldWithThreeSprintsBackAsync();
+        var feature = await world.FinishedAsync("Reporting", At(1, 28));
+        var measure = new FeatureMeasure(
+            new string('w', 300), new string('d', 200), new string('t', 200), "30 Nov 2026", new string('s', 200), new FeatureMeasureResult("7 a week", new DateOnly(2026, 2, 20), true));
+        await DemoMeasures.SaveAsync(Host.Services, feature, measure);
+
+        var data = await world.ReadAsync();
+
+        data.EarlierResults.ShouldNotBeNull().Features.ShouldHaveSingleItem().Measure.ShouldNotBeNull().ShouldEndWith(" · result 7 a week on 2026-02-20, met");
         data.Truncated.ShouldBeFalse();
     }
 

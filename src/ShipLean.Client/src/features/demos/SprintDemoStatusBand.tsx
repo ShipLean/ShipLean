@@ -113,6 +113,7 @@ export function SprintDemoStatusBand({ demo, tokens }: { demo: SprintDemoDto; to
       blockedLabel={offButton ? 'Create demo' : null}
       createWarning={actions.createWarning}
       analyticsWarning={demo.analyticsWarning}
+      notices={demo.notices}
     />
   );
 }

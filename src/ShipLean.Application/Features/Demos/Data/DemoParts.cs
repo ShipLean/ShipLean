@@ -102,7 +102,7 @@ internal static class DemoParts
         FeatureRow row, string projectKey, List<StoryRow> stories, ILookup<Guid, TaskRow> tasks, IReadOnlyDictionary<Guid, TokenEstimateDto>? tokens, List<PlanRow> members, int reviewRounds,
         FeatureTimelineViewDto? timeline, IReadOnlyList<string> pullRequests, IReadOnlyList<string> attachmentNames, List<PointRow> points, Truncation truncation)
     {
-        var parts = DemoWhy.Extract(row.Description);
+        var parts = DemoWhy.Extract(row.Description, row.MeasureJson);
         var why = parts.Why;
         if (why is not null && why.Length > SprintDemoDataReader.MaxWhyLength)
         {
@@ -197,7 +197,7 @@ internal static class DemoParts
     public sealed record DemoPartsRead(
         List<SprintDemoFeatureData> Parts, IReadOnlyList<FeatureDelays> Delays, ILookup<Guid, TaskRow> Tasks, IReadOnlyDictionary<Guid, TokenEstimateDto>? Tokens);
 
-    public sealed record FeatureRow(Guid Id, string Key, string Title, string State, string Goal, string Description);
+    public sealed record FeatureRow(Guid Id, string Key, string Title, string State, string Goal, string Description, string? MeasureJson);
 
     public sealed record StoryRow(Guid Id, Guid? FeatureId, string Key, string Type, string Title, string State, decimal? Points, string Summary, string Criteria);
 

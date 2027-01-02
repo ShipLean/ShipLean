@@ -51,7 +51,7 @@ public class DemoUploadApiTests : ApiFixture
     private string Chapters(string? featureKey = null)
         => $$"""{"durationSeconds": 142.6, "chapters": [{"title": "Intro", "startSeconds": 0}, {"title": "Checkout v2", "startSeconds": 15.2, "featureKey": "{{featureKey ?? _featureKey}}"}], "features": [{{Entry(featureKey)}}]}""";
 
-    private string Entry(string? featureKey = null, string answers = "\"screensChanged\": true, \"clips\": 2")
+    private string Entry(string? featureKey = null, string answers = "\"screensChanged\": true, \"screens\": 2, \"clips\": 2, \"pictures\": 0")
         => $$"""{"key": "{{featureKey ?? _featureKey}}", {{answers}}}""";
 
     private async Task<DemoUploadArrange.Arranged> NewAsync(Guid? userId = null, Guid? authorizationId = null)
@@ -110,7 +110,7 @@ public class DemoUploadApiTests : ApiFixture
         delivered.Chapters.DurationSeconds.ShouldBe(142.6m);
         delivered.Chapters.Chapters.Select(c => c.Title).ShouldBe(["Intro", "Checkout v2"]);
         delivered.Chapters.Chapters[1].FeatureKey.ShouldBe(_featureKey);
-        delivered.Chapters.Features.ShouldBe([new DemoFeatureScreensJson(_featureKey, true, 2)]);
+        delivered.Chapters.Features.ShouldBe([new DemoFeatureScreensJson(_featureKey, true, 2, 2, 0)]);
         delivered.Thumbnail.ShouldBeNull();
     }
 
@@ -352,7 +352,23 @@ public class DemoUploadApiTests : ApiFixture
         var error = await ExpectValidationAsync(response);
         error.Field.ShouldBe("chapters");
         error.Error.ShouldStartWith("SHIP-99999999 is not a live item of this project. Take it out of the features list, and take the featureKey off any chapter that names it.");
-        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        error.Error.ShouldContain("\"screensChanged\": true, \"screens\": 2, \"clips\": 2, \"pictures\": 0");
+        _delivery.Entered.ShouldBe(0);
+        (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Upload_WhenAFeaturesScreensAreNotAllSeen_ShouldBeValidationNamingItAndRetryable()
+    {
+        var upload = await NewAsync();
+        var entry = Entry(answers: "\"screensChanged\": true, \"screens\": 6, \"clips\": 0, \"pictures\": 1, \"noClipsReason\": \"There was no time.\"");
+        var chapters = $$"""{"durationSeconds": 60, "chapters": [{"title": "Intro", "startSeconds": 0}], "features": [{{entry}}]}""";
+
+        using var response = await Client.PostAsync(upload.Path, DemoUploadArrange.Form(chapters, "# The demo", DemoUploadArrange.Mp4()));
+
+        var error = await ExpectValidationAsync(response);
+        error.Field.ShouldBe("chapters");
+        error.Error.ShouldStartWith($"{_featureKey} has 6 new or changed screens, but the video shows only 1: 0 in a recording (clips) and 1 in a picture (pictures).");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -368,7 +384,7 @@ public class DemoUploadApiTests : ApiFixture
         var error = await ExpectValidationAsync(response);
         error.Field.ShouldBe("chapters");
         error.Error.ShouldStartWith($"{_featureKey}'s entry in the features list doesn't say clips");
-        error.Error.ShouldContain("\"screensChanged\": true, \"clips\": 2");
+        error.Error.ShouldContain("\"screensChanged\": true, \"screens\": 2, \"clips\": 2, \"pictures\": 0");
         _delivery.Entered.ShouldBe(0);
         (await PostValidAsync(upload)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }

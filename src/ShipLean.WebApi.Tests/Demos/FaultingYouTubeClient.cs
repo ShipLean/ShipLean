@@ -11,6 +11,9 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
     // Thrown by ReadPrivacyAsync when set.
     public Exception? ReadBackThrows { get; set; }
 
+    // Runs before ReadPrivacyAsync when set, so a test can stop the host while a sent video is checked.
+    public Action? BeforeReadBack { get; set; }
+
     // Thrown by DeleteAsync when set; the video then stays in the fake.
     public Exception? DeleteThrows { get; set; }
 
@@ -19,6 +22,9 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
 
     // Runs before SetThumbnailAsync when set; what it throws, SetThumbnailAsync throws, and the video then keeps the thumbnail it had.
     public Action? BeforeThumbnail { get; set; }
+
+    // Awaited inside SetThumbnailAsync when set, so a test can act while a thumbnail is on its way.
+    public Func<Task>? DuringThumbnail { get; set; }
 
     public string AuthorizationUrl(YouTubeClientSettings client, string redirectUri, string state) => Inner.AuthorizationUrl(client, redirectUri, state);
 
@@ -34,8 +40,12 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
     public Task<string> UploadAsync(string accessToken, YouTubeUpload upload, Stream content, long length, CancellationToken cancellationToken)
         => Inner.UploadAsync(accessToken, upload, content, length, cancellationToken);
 
-    public Task<YouTubeVisibility> ReadPrivacyAsync(string accessToken, string videoId, CancellationToken cancellationToken)
-        => ReadBackThrows is { } failure ? Task.FromException<YouTubeVisibility>(failure) : Inner.ReadPrivacyAsync(accessToken, videoId, cancellationToken);
+    public async Task<YouTubeVisibility> ReadPrivacyAsync(string accessToken, string videoId, CancellationToken cancellationToken)
+    {
+        BeforeReadBack?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
+        return ReadBackThrows is { } failure ? throw failure : await Inner.ReadPrivacyAsync(accessToken, videoId, cancellationToken);
+    }
 
     public Task DeleteAsync(string accessToken, string videoId, CancellationToken cancellationToken)
         => DeleteThrows is { } failure ? Task.FromException(failure) : Inner.DeleteAsync(accessToken, videoId, cancellationToken);
@@ -45,11 +55,16 @@ internal sealed class FaultingYouTubeClient : IYouTubeClient
             ? Task.FromException<YouTubeVisibility>(failure)
             : Inner.SetPrivacyAsync(accessToken, videoId, visibility, cancellationToken);
 
-    public Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
+    public async Task SetThumbnailAsync(string accessToken, string videoId, Stream image, long length, string contentType, CancellationToken cancellationToken)
     {
         BeforeThumbnail?.Invoke();
         cancellationToken.ThrowIfCancellationRequested();
-        return Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
+        if (DuringThumbnail is { } during)
+        {
+            await during();
+        }
+
+        await Inner.SetThumbnailAsync(accessToken, videoId, image, length, contentType, cancellationToken);
     }
 
     public Task AddToPlaylistAsync(string accessToken, string playlistId, string videoId, CancellationToken cancellationToken)

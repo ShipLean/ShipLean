@@ -22,7 +22,7 @@ namespace ShipLean.WebApi.Features.Mcp.Tools.Sprint;
 internal sealed class SprintDemoTools(ProjectResolver projects, SprintResolver sprints, ISprintDemos demos, ICurrentAgent agent, CaptureSupport support, ISprintsGate gate)
 {
     [McpServerTool(Name = "create_sprint_demo"), McpScope(McpScopes.Write)]
-    [Description("Make a narrated demo video of a sprint. Returns the instructions to follow as Markdown (read them and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters and its script. The sprint defaults to the most recently closed one with no demo video yet, else the current one; sprint_status shows a sprint's demo status. A sprint that is still running is allowed. Fails with a conflict until a retro analysis of the sprint is saved (after it was closed, for a closed sprint): run it first with planning_guide, part retro_analysis, scope this sprint. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script. Refused with sprints_disabled when the project has sprints off.")]
+    [Description("Make a narrated demo video of a sprint. Returns the instructions to follow as Markdown (read them and do what they say), and a one-use upload link with the curl command that sends the finished video, its chapters, its script and its thumbnail (leave that part out when there is none). The sprint defaults to the most recently closed one with no demo video yet, else the current one; sprint_status shows a sprint's demo status. A sprint that is still running is allowed. Fails with a conflict until a retro analysis of the sprint is saved (after it was closed, for a closed sprint): run it first with planning_guide, part retro_analysis, scope this sprint. Fails when the demo already has a live session. The upload link is valid for 24 hours and works once: never write it in a comment, slide or script. Refused with sprints_disabled when the project has sprints off.")]
     public async Task<CallToolResult> CreateSprintDemo(
         [Description("The project key, such as SHIP. Needed when the user is in more than one project.")] string? project = null,
         [Description("current, next or a sprint name. Defaults to the most recently closed sprint with no demo video yet, else the current one. A named sprint is used whatever its demo state.")] string? sprint = null,
@@ -47,7 +47,7 @@ internal sealed class SprintDemoTools(ProjectResolver projects, SprintResolver s
 
         var handover = await demos.CreateForAgentAsync(target.Id, baseUrl, AgentStamp.Of(agent) ?? "Agent", support.AgentAuthorizationId(), cancellationToken);
         var brand = handover.Brand;
-        var command = $"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F video=@demo.mp4 '{handover.UploadUrl}'";
+        var command = $"curl --fail-with-body -F chapters=@chapters.json -F script=@script.md -F thumbnail=@thumbnail.png -F video=@demo.mp4 '{handover.UploadUrl}'";
         var result = new CreateSprintDemoResult(
             resolved.Key, McpOpenUrls.SprintDemo(baseUrl, resolved.Key, target.Id), target.Name, handover.ItemKey, handover.ItemUrl,
             handover.UploadUrl, handover.UploadExpiresAt, handover.MaxVideoBytes, command,

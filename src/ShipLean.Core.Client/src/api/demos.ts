@@ -257,11 +257,16 @@ export interface DemoChapterJson {
   featureKey: string | null;
 }
 
-/** What the video shows of one Feature. `clips` counts recordings of its screens running. */
+/**
+ * What the video shows of one Feature. `screens` counts its new or changed screens, `clips` the ones a recording shows working, and `pictures` the ones
+ * shown in a still picture. A file stored before `screens` and `pictures` existed has neither.
+ */
 export interface DemoFeatureScreensJson {
   key: string;
   screensChanged: boolean | null;
+  screens?: number | null;
   clips: number | null;
+  pictures?: number | null;
   noClipsReason: string | null;
 }
 

@@ -50,7 +50,7 @@ Two things stay built-in, and the page lists them as such: the 14 inserted parts
 
 ## Files
 
-A prompt can have files next to its text, such as Markdown notes or a script. The text tells the agent to open one by its name. The agent then reads it at the step that needs it, not at the start. The built-in Sprint demo video and Feature demo video prompts have the same five ([sprint-demos.md](sprint-demos.md#what-is-in-which-file)). The other built-ins have none.
+A prompt can have files next to its text, such as Markdown notes or a script. The text tells the agent to open one by its name. The agent then reads it at the step that needs it, not at the start. The built-in Sprint demo video and Feature demo video prompts have the same six ([sprint-demos.md](sprint-demos.md#what-is-in-which-file)). The other built-ins have none.
 
 Project admins edit the files under the prompt's text in Ways of working, one at a time: **+ Add file**, rename, edit and Remove. Members read them. One save covers the text and the files, so **Use vN** and **Use built-in** bring back that version's files too.
 

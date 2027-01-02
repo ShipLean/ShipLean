@@ -23,7 +23,8 @@ public class PlanningSurfaceTests : McpFixture
 
     // A plan every shape rule accepts: one lane-less wave with one story and one task.
     private const string Plan = """
-        {"project":"SHIP","feature":{"title":"Surface plan","goal":"Prove the scopes.","description":"## Contracts\n\nNone."},
+        {"project":"SHIP","feature":{"title":"Surface plan","goal":"Prove the scopes.","description":"## Contracts\n\nNone.",
+          "measure":{"what":"Plans captured with a measure","today":"0 a week","target":"5 a week","by":"30 Nov 2026","source":"the work items table"}},
          "shared_branch":"feat/surface-plan","common_brief":"Read AGENTS.md first.",
          "stories":[{"title":"Only lane","wave":"1","tasks":[{"title":"Only task","brief":"Do the one thing and test it.","model":"strong","context_k":30}]}]}
         """;

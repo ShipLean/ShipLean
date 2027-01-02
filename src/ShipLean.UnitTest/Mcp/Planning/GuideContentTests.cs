@@ -313,10 +313,33 @@ public class GuideContentTests
         foreach (var text in new[] { Guide, Work })
         {
             text.ShouldContain("`## Why` section");
-            text.ShouldContain("Problem, Who, We believe and Measure");
-            text.ShouldContain("to confirm");
+            text.ShouldContain("Problem, Who and We believe");
             text.ShouldContain("`create_sprint_demo`");
         }
+    }
+
+    [Test]
+    public void GuideContent_NoPart_ShouldAskForAMeasureToConfirm()
+    {
+        var saying = Enum.GetValues<PlanGuidePart>().Where(part => PlanGuide.Read(part).Contains("to confirm", StringComparison.OrdinalIgnoreCase));
+
+        saying.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Guide_ShouldAskHowTheFeatureIsMeasuredBeforeTheBreakdown()
+    {
+        var step = Section(Guide.ReplaceLineEndings("\n"), "## How are we measuring this?", "## Step 1:");
+
+        step.ShouldContain("`feature.measure`");
+        step.ShouldContain("yes or no check");
+        step.ShouldContain("task in the plan");
+    }
+
+    [Test]
+    public void PlanReviewer_ShouldCheckTheMeasureCanBeReadFromItsSource()
+    {
+        PlanGuide.Read(PlanGuidePart.PlanReviewer).ShouldContain("can be read from its `source`");
     }
 
     [Test]

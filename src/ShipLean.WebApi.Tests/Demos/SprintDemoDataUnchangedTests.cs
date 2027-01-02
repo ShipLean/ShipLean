@@ -77,7 +77,7 @@ public class SprintDemoDataUnchangedTests
         await world.FinishedAtAsync(finished, new DateTimeOffset(2026, 1, 20, 12, 0, 0, TimeSpan.Zero));
         await world.ItemAsync("story", "Old story", parent: finished, sprint: older);
 
-        var checkout = await world.ItemAsync("feature", "Checkout", description: "## Why\n\nShoppers drop out.\n\n- **Measure (to confirm):** Completion rate.");
+        var checkout = await world.ItemAsync("feature", "Checkout", description: "## Why\n\nShoppers drop out.\n\n- **Measure:** Completion rate.");
         await world.SetAsync(checkout, "One step");
         await world.AttachmentAsync(checkout, "layout.png");
         var pay = await world.ItemAsync("story", "Pay", parent: checkout, sprint: sprint, points: 3, tags: ["wave:1"], description: new string('s', 700), criteria: ["Pay on the page", "See a receipt"]);

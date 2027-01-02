@@ -302,7 +302,7 @@ public class CreateDemoJourneyTests : SeededAcceptanceTest
             chapters.Add(chapter);
         }
 
-        var features = new JsonArray(new JsonObject { ["key"] = "SHIP-101", ["screensChanged"] = true, ["clips"] = 1 });
+        var features = new JsonArray(new JsonObject { ["key"] = "SHIP-101", ["screensChanged"] = true, ["screens"] = 1, ["clips"] = 1, ["pictures"] = 0 });
         return new JsonObject { ["durationSeconds"] = 8, ["chapters"] = chapters, ["features"] = features }.ToJsonString();
     }
 

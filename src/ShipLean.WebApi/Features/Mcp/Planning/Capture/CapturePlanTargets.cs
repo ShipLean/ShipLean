@@ -14,7 +14,7 @@ namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 // plan yet: the tree writer would take a Removed root or one that already holds plan stories, so this refuses them. Run at
 // the preview and again at the apply, because either can change in between.
 [RegisterPerRequest]
-public sealed class CapturePlanTargets(ItemResolver items, FeatureProgressReads heads, NpgsqlDataSource dataSource)
+public sealed class CapturePlanTargets(ItemResolver items, FeatureProgressReads heads, IWorkItemStore store, NpgsqlDataSource dataSource)
 {
     private const string Field = "feature.key";
 
@@ -43,6 +43,6 @@ public sealed class CapturePlanTargets(ItemResolver items, FeatureProgressReads 
                 throw ApiException.Validation($"{resolved.Key} already has a plan; capture_plan adds a plan to a Feature that has none.", Field);
             }
         }
-        return new CapturePlanTarget(resolved.Id, resolved.Key);
+        return new CapturePlanTarget(resolved.Id, resolved.Key, (await store.GetAsync(resolved.Id, cancellationToken)).Measure is not null);
     }
 }

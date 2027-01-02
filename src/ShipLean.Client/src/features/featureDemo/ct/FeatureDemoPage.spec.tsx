@@ -220,6 +220,25 @@ test('FeatureDemoPage_WhenReady_ShouldShowTheHeaderFactsAndTheVideoParts', async
   ).toHaveAccessibleName(`${first.key} ${first.title}`);
 });
 
+test('FeatureDemoPage_WhenTheDemoHasNotices_ShouldShowThemInTheBand', async ({ mount, page }) => {
+  const notices = [
+    {
+      text: 'This demo leaves out the screens of 1 Feature:',
+      lines: ["Guest checkout: The phone app can't run here."],
+    },
+    { text: 'This demo came without a thumbnail.', lines: [] },
+  ];
+  await stubShell(page);
+  await page.route(DEMO_READS, (route) =>
+    route.fulfill({ json: { ...featureDemos.ready, notices } }),
+  );
+  await mount(<FeatureDemoPageHarness />, hooks);
+  const band = page.getByTestId(demo.demoStatusBand);
+
+  await expect(band.getByTestId(demo.demoNotice)).toHaveCount(2);
+  await expect(band.getByTestId(demo.demoNoticeLine)).toHaveText(notices[0]!.lines);
+});
+
 test('FeatureDemoPage_WhenFeaturesAreUnderIt_ShouldGroupWhatIsCovered', async ({ mount, page }) => {
   await stubShell(page);
   await page.route(DEMO_READS, (route) => route.fulfill({ json: featureDemos.nested }));

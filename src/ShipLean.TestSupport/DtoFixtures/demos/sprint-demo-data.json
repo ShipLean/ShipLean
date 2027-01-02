@@ -21,7 +21,7 @@
       "url": "/p/SHIP/items/SHIP-101",
       "goal": "One-step checkout",
       "why": "Shoppers drop out of a three-step checkout.",
-      "measure": "Checkout completion rate (to confirm)",
+      "measure": "Checkout completion rate",
       "stories": [
         {
           "key": "SHIP-111",

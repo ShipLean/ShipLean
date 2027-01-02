@@ -125,6 +125,12 @@ public static class UsageEventNames
     public const string QuestionAnswered = "question.answered";
     public const string QuestionWithdrawn = "question.withdrawn";
 
+    // A Feature's goal or measure saved from a screen (SHIP-3322). The three are counted the same way, off the work item
+    // PATCH that also counts as work_item.updated, so the measure can be set against the goal on the same page.
+    public const string FeatureGoalSaved = "feature.goal_saved";
+    public const string FeatureMeasureSaved = "feature.measure_saved";
+    public const string FeatureMeasureResultSaved = "feature.measure_result_saved";
+
     // The phone app's screens (SHIP-916 N3, SHIP-926 K5). Setting a Feature's health is a work item PATCH, tracked as
     // work_item.updated, so it has no name here.
     public const string RetroPointSupported = "retro.point_supported";

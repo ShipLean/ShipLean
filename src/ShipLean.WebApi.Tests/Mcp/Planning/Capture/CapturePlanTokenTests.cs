@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Contracts.WorkItems.Estimates;
 using ShipLean.TestSupport;
 using ShipLean.TestSupport.Hosting;
+using ShipLean.TestSupport.Plans;
 using ShipLean.WebApi.Tests.Mcp.Transport;
 
 namespace ShipLean.WebApi.Tests.Mcp.Planning.Capture;
@@ -57,7 +58,7 @@ public class CapturePlanTokenTests : McpFixture
     private static JsonObject Plan(string feature, params JsonObject[] stories) => new()
     {
         ["project"] = "SHIP",
-        ["feature"] = new JsonObject { ["title"] = feature },
+        ["feature"] = new JsonObject { ["title"] = feature, ["measure"] = PlanFixture.FeatureEditor.Arguments()["feature"]!["measure"]!.DeepClone() },
         ["shared_branch"] = "feat/sizes",
         ["common_brief"] = "Common.",
         ["stories"] = new JsonArray([.. stories]),

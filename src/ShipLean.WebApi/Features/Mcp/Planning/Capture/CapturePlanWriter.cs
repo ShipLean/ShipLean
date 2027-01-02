@@ -12,10 +12,10 @@ namespace ShipLean.WebApi.Features.Mcp.Planning.Capture;
 // Applies a previewed plan, at most once per preview. The tree and the claim on the plan id are one transaction; the
 // Feature patch and the attachments sit outside it, so the steps are ordered to be safe to retry:
 //  - a new Feature: the tree and the claim, then the attachments.
-//  - an existing Feature: the tree and the claim, then the patch (goal, description, shared branch), then the attachments. The
+//  - an existing Feature: the tree and the claim, then the patch (goal, description, measure, shared branch), then the attachments. The
 //    patch waits for the claim, so a plan the claim refuses (another plan won the Feature) never touches the Feature.
 // A plan id that is already claimed (a retry after a failure part-way, a lost response, a second call at once) writes no tree: it
-// finishes what is missing (the patch when the Feature lacks the plan's shared branch, the files the Feature lacks), so it never
+// finishes what is missing (the patch when the Feature lacks the plan's shared branch or measure, the files the Feature lacks), so it never
 // overwrites what a person changed since, and returns the plan the first apply wrote.
 [RegisterPerRequest]
 public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore store, StaleWrites stale, CapturePlanAttacher attacher, CapturePlanClaims claims, IPlanReads plans, ITokenEstimates estimates)
@@ -62,7 +62,7 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
             throw ApiException.Validation("The Feature this plan was applied under has since been removed or lost its plan; preview again.", "feature.key");
         }
 
-        if (input.Feature?.Key is { Length: > 0 } && tree.Feature.SharedBranch != input.SharedBranch)
+        if (input.Feature?.Key is { Length: > 0 } && LacksThePatch(tree.Feature.SharedBranch, tree.Feature.Measure, input))
         {
             await FinishPatchAsync(featureId, input, cancellationToken);
         }
@@ -71,16 +71,17 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
             story.Key, story.Title, story.Wave.Text, story.Lane, [.. story.Tasks.Select(task => new CapturedTask(task.Key, task.Title))]))], files);
     }
 
-    // The Feature read as it is now, after the tree: its shared branch replaced; goal and description only
-    // when given, never the title or the tags.
+    // The Feature read as it is now, after the tree: its shared branch replaced; goal, description and
+    // measure only when given (MeasureInput.Over keeps a stored result, without its verdict when what or target changed), never the
+    // title or the tags.
     private async Task PatchFeatureAsync(Guid featureId, CapturePlanInput input, CancellationToken cancellationToken)
     {
         var feature = await store.GetAsync(featureId, cancellationToken);
-        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input), feature.Revision, false, cancellationToken);
+        await stale.PatchAsync(feature.Id, feature.Key, FeatureChanges(input, feature.Measure), feature.Revision, false, cancellationToken);
     }
 
     // The patch the first apply may not have made. A second call at once can find the first one still patching: a conflict is
-    // fine when the Feature now has the plan's shared branch, since the first call wrote the same fields.
+    // fine when the Feature now has the plan's shared branch and a measure, since the first call wrote the same fields.
     private async Task FinishPatchAsync(Guid featureId, CapturePlanInput input, CancellationToken cancellationToken)
     {
         try
@@ -89,19 +90,25 @@ public sealed class CapturePlanWriter(IWorkItemTreeWriter trees, IWorkItemStore 
         }
         catch (ApiException conflict) when (conflict.Code == ApiErrorCodes.Conflict)
         {
-            if ((await store.GetAsync(featureId, cancellationToken)).SharedBranch != input.SharedBranch)
+            var feature = await store.GetAsync(featureId, cancellationToken);
+            if (LacksThePatch(feature.SharedBranch, feature.Measure, input))
             {
                 throw;
             }
         }
     }
 
-    private static WorkItemChanges FeatureChanges(CapturePlanInput input)
+    // The shared branch alone can't tell: the Feature may have had the same one before the plan.
+    private static bool LacksThePatch(string? sharedBranch, FeatureMeasure? measure, CapturePlanInput input)
+        => sharedBranch != input.SharedBranch || (measure is null && input.Feature?.Measure is not null);
+
+    private static WorkItemChanges FeatureChanges(CapturePlanInput input, FeatureMeasure? stored)
         => new()
         {
             SharedBranch = new FieldSet<string?>(input.SharedBranch),
             Goal = input.Feature!.Goal is { } goal ? new FieldSet<string>(goal) : null,
             Description = input.Feature.Description is { } description ? new FieldSet<string>(description) : null,
+            Measure = input.Feature.Measure is { } measure ? new FieldSet<FeatureMeasure?>(measure.Over(stored)) : null,
         };
 
     private static IReadOnlyList<CapturedStory> Captured(IReadOnlyList<PlannedStory> stories, IReadOnlyList<WorkItemTreeOutcome.Node> written)

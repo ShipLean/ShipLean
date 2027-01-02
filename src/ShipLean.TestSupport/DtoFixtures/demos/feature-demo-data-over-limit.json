@@ -20,7 +20,7 @@
       "url": "/p/SHIP/items/SHIP-101",
       "goal": "A finance lead gets the numbers without asking an engineer",
       "why": "Finance asks for the same report by hand every week.",
-      "measure": "Report requests to engineers per week (to confirm)",
+      "measure": "Report requests to engineers per week",
       "stories": [
         {
           "key": "SHIP-111",

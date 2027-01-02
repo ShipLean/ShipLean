@@ -3,6 +3,8 @@ namespace ShipLean.Application.Features.Demos.Reads;
 // The demo facts a sprint and a Feature both hold, which DemoReplyParts turns into the reply's parts.
 internal interface IDemoRow
 {
+    Guid ProjectId { get; }
+
     string ProjectKey { get; }
 
     Guid? DemoWorkItemId { get; }
@@ -21,6 +23,8 @@ internal interface IDemoRow
 
     Guid? ChaptersAttachmentId { get; }
 
+    Guid? ThumbnailAttachmentId { get; }
+
     decimal? DurationSeconds { get; }
 
     DateTimeOffset? RequestedAt { get; }
@@ -36,6 +40,8 @@ internal interface IDemoRow
     string? YouTubePrivacy { get; }
 
     string? YouTubeFailure { get; }
+
+    string? YouTubeWarning { get; }
 
     DateTimeOffset? YouTubeDeletedAt { get; }
 

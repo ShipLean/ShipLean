@@ -44,6 +44,7 @@ export function FeatureDemoBand({
       blockedLabel={reason === null ? null : actions.createLabel}
       createWarning={actions.createWarning}
       analyticsWarning={demo.analyticsWarning}
+      notices={demo.notices}
     />
   );
 }

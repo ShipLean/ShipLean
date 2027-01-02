@@ -17,4 +17,7 @@ public sealed record CapturePlanFeature
 
     [JsonPropertyName("description"), Description("The feature's description in Markdown, with its ## Contracts section. Progress and reports belong in ShipLean (comments, report_task), not paths on the person's machine.")]
     public string? Description { get; init; }
+
+    [JsonPropertyName("measure"), Description("How the Feature is measured: what, today, target, by and source, all five. Needed for a new feature, and for an existing one that has no measure yet. Pick one and go with it; the owner can change it. For work with no usage to count, use a check with a yes or no answer, such as \"the build takes under 5 minutes\".")]
+    public MeasureInput? Measure { get; init; }
 }

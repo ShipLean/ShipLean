@@ -19,7 +19,7 @@ internal static class SprintDemoDataSql
 
     public const string Features =
         """
-        SELECT w.id AS Id, w.key AS Key, w.title AS Title, s.name AS State, COALESCE(w.goal, '') AS Goal, w.description AS Description
+        SELECT w.id AS Id, w.key AS Key, w.title AS Title, s.name AS State, COALESCE(w.goal, '') AS Goal, w.description AS Description, w.measure::text AS MeasureJson
         FROM work_item w
         JOIN state s ON s.id = w.state_id
         WHERE w.id = ANY(@featureIds)

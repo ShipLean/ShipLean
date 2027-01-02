@@ -61,6 +61,21 @@ const demoShot = (
   ready,
 });
 
+// Ready, with two Features' screens left out and no thumbnail: the server's two notices.
+const leftOut: SprintDemoDto = {
+  ...demoStates.ready,
+  notices: [
+    {
+      text: 'This demo leaves out the screens of 2 Features:',
+      lines: [
+        'Checkout v2: The payment page would not load on the local copy.',
+        "Coupons: The phone app can't run where the demo is made.",
+      ],
+    },
+    { text: 'This demo came without a thumbnail.', lines: [] },
+  ],
+};
+
 const withPlayer = (demo: SprintDemoDto, player: 'video' | 'embed') => async (page: Page) => {
   await expect(page.getByTestId(ids.demoStatusBand)).toHaveAttribute('data-status', demo.status);
   await expect(page.getByTestId(player === 'video' ? ids.demoVideo : ids.demoEmbed)).toBeVisible();
@@ -82,6 +97,10 @@ pageShots([
     demoStates.readyAnalyticsUnreachable,
     withPlayer(demoStates.readyAnalyticsUnreachable, 'video'),
   ),
+  demoShot('sprint-demo-left-out', leftOut, async (page) => {
+    await withPlayer(leftOut, 'video')(page);
+    await expect(page.getByTestId(ids.demoNoticeLine)).toHaveCount(2);
+  }),
   demoShot(
     'sprint-demo-youtube-unlisted',
     demoStates.youtubeUnlisted,
