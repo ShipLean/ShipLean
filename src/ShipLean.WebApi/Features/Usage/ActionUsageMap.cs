@@ -202,6 +202,7 @@ public static class ActionUsageMap
 
         // Prompts (SHIP-744): the tab's own report counts the screen; each write names its event, and the prompt is added in the action.
         Add(ActionUsage.Untracked("A read: prompts.opened counts the tab."), "ProjectPrompts.Page", "ProjectPrompts.History", "ProjectPrompts.Assembled");
+        Add(ActionUsage.Untracked("A read for the menu's dot, made on every page; no one opens it."), "ProjectPrompts.Mark");
         Add(ActionUsage.SelfEmitted, "ProjectPrompts.SaveVersion");
         Add(ActionUsage.Track(UsageEventNames.PromptBuiltInUsed), "ProjectPrompts.UseBuiltIn");
         Add(ActionUsage.Track(UsageEventNames.PromptVersionRestored), "ProjectPrompts.UseVersion");

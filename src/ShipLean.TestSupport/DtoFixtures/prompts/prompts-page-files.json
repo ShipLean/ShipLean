@@ -42,7 +42,41 @@
                 "bytes": 11,
                 "sizeLabel": "0 KB"
               }
-            ]
+            ],
+            "waiting": {
+              "changedLabel": "20 Nov",
+              "patch": "@@ -1,6 +1,6 @@\n line 1\n line 2\n-line 3\n+line three, reworded\n line 4\n line 5\n line 6\n@@ -24,7 +24,7 @@ line 23\n line 24\n line 25\n line 26\n-line 27\n+line twenty-seven, reworded\n line 28\n line 29\n line 30\n",
+              "fileChanges": [
+                {
+                  "name": "results.md",
+                  "change": "added",
+                  "patch": "@@ -0,0 +1 @@\n+Comes with ShipLean.\n",
+                  "added": 1,
+                  "removed": 0
+                },
+                {
+                  "name": "recording-clips.md",
+                  "change": "changed",
+                  "patch": "@@ -1 +1 @@\n-Record it.\n+Record it twice.\n",
+                  "added": 1,
+                  "removed": 1
+                },
+                {
+                  "name": "phone-frames.md",
+                  "change": "changed",
+                  "patch": "@@ -1 +1 @@\n-Record it.\n+Record it twice.\n",
+                  "added": 1,
+                  "removed": 1
+                },
+                {
+                  "name": "stage.py",
+                  "change": "removed",
+                  "patch": "@@ -1 +0,0 @@\n-print(1)\n",
+                  "added": 0,
+                  "removed": 1
+                }
+              ]
+            }
           },
           "yourChangesPatch": "@@ -3,7 +3,7 @@ line 2\n line 3\n line 4\n line 5\n-line 6\n+line six, reworded\n line 7\n line 8\n line 9\n",
           "update": {

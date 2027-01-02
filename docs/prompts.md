@@ -93,18 +93,19 @@ Demo, design and issue sessions that get the text get all of every file in their
 
 ## Over MCP
 
-An agent working for a project can read the prompts and, for an admin, change them. The tools are `prompts`, `save_prompt` and `use_prompt_version`, and `prompt_file` opens a file of a prompt the agent was given. The full arguments are in [mcp.md](mcp.md).
+An agent working for a project can read the prompts and, for an admin, change them. The tools are `prompts`, `save_prompt`, `use_prompt_version` and `keep_prompt`, and `prompt_file` opens a file of a prompt the agent was given. The full arguments are in [mcp.md](mcp.md).
 
-- **Who.** Any project member can read with `prompts`. Only a project admin can call `save_prompt` or `use_prompt_version`. Anyone else is refused before anything is read or written.
+- **Who.** Any project member can read with `prompts`. Only a project admin can call `save_prompt`, `use_prompt_version` or `keep_prompt`. Anyone else is refused before anything is read or written.
 - **Read first.** `prompts` lists every prompt, or returns one prompt with its versions, the text of the version in use (or of the version asked for) and the names and sizes of its files. Pass `file` to read one of them. It shows which version is in use.
 - **`based_on`.** A save names the version the agent read as in use: a number, or `built-in`. The agent sends a change note and only what changes: the full new text, the full text of each file to add or replace, and the names of files to remove. It never sends a diff. Every file it does not name is kept.
-- **Preview, then apply.** The first call writes nothing. It returns the next version number, a patch against the text in use and one for each changed file, the size and any warnings, with a plan. The second call repeats the same arguments and adds the plan, and then it saves. The apply call must resend the same `prompt`, `text`, `files`, `remove_files`, `note` and `based_on` as the preview. If any of them changed, the save is refused and the agent previews again. A change only in line endings (CRLF or LF) does not count as a change, because the save normalises line endings the same way.
+- **Preview, then apply.** The first call writes nothing. It returns the next version number, a patch against the text in use and one for each changed file, the size and any warnings, with a plan. The second call repeats the same arguments and adds the plan, and then it saves. The apply call must resend the same `prompt`, `text`, `files`, `remove_files`, `note`, `based_on` and `took_in_built_in` as the preview. If any of them changed, the save is refused and the agent previews again. A change only in line endings (CRLF or LF) does not count as a change, because the save normalises line endings the same way.
 - **Same checks as the browser.** The note is optional (an empty note is stored as empty) and at most 200 characters. The text may not be empty or over 64 KB, a broken agent section is an error, and files have the [limits above](#limits).
-- **Warnings.** A missing placeholder, an unknown placeholder, a placeholder in a file and a tag that is close to a known one (such as `<cludecode>`) are warnings. They say so, and the version still saves, as it does in the editor.
+- **Warnings.** A missing placeholder, an unknown placeholder, a placeholder in a file, a tag that is close to a known one (such as `<cludecode>`) and a waiting built-in update the save does not say it took in (`updateWaiting`) are warnings. They say so, and the version still saves, as it does in the editor.
 - **Stale refusal.** If the version in use is no longer the one in `based_on`, the save is refused with the version now in use. The agent reads the prompt again and saves again. The check runs at the preview and again under the lock when the save is applied, so a save that races another is refused too.
 - **Use a version.** `use_prompt_version` puts a saved version, or the built-in, in use. Nothing is deleted.
 - **History.** A save from an agent is a version like any other, with source MCP and the agent's name. History shows both.
-- **Stays in the browser.** An agent cannot see or answer **Built-in updated**. Apply, Apply and edit and Keep mine are done on the page. Nor can it delete a version.
+- **Built-in updated.** `prompts` returns the waiting change as `update`: the built-in's patch, and the version in use with it merged in. An admin's agent then answers it in one of two ways. It saves the merged text and files with `save_prompt` and `took_in_built_in`, which is the editor's tick box; a save without it leaves the prompt flagged, and the preview says so. Or it keeps the project's own text with `keep_prompt`, which is **Keep mine as it is**. Both name the built-in the agent read, so a newer one is never dismissed unread. See [Built-in updates](#built-in-updates).
+- **Stays in the browser.** The **Apply** button: an agent saves the merged text itself. An agent cannot delete a version either.
 
 ## Agent-specific sections
 
@@ -147,7 +148,16 @@ Every version records the hash of the built-in (its text and files) it started f
 
 - **Apply** saves a new version with the change merged in (source `builtInUpdate`). It is offered only when the change applies cleanly.
 - **Apply and edit** opens the merged text in the editor. When the merge has conflicts, this is the only way to take the change.
-- **Keep mine** (the button reads "Keep mine as it is") declines the change. `POST …/update/keep` records the hash, so the flag clears until the next built-in change.
+- **Keep mine** (the button reads "Keep mine as it is") declines the change. `POST …/update/keep` records the hash, so the flag clears until the next built-in change. Later saves and **Use vN** don't bring it back.
+
+An update is **waiting** while the version in use did not start from the current built-in and nobody has kept the project's own text against it. Saving the prompt does not by itself deal with it:
+
+- **Ticked** ("I have taken in the ShipLean update"): the new version starts from the new built-in, as Apply does. The text may be unchanged, for a change that was already merged by hand.
+- **Unticked:** the new version keeps the old starting point, so the update stays waiting. This also holds after **Edit custom version**: the save keeps the starting point of the version the text came from.
+
+**Use vN** on a version that never took the update brings it back, unless that update was kept.
+
+A save names the ticked built-in as `tookInBuiltIn` (`built-in@<hash>`), and the version the text came from, while the built-in is in use, as `fromVersion`. A `tookInBuiltIn` of another form is a validation error, one that is no longer current is a conflict, and an unknown `fromVersion` is not found.
 
 The page says **Applies cleanly** when the merge needs no help. Otherwise the merged text carries conflict markers (`<<<<<<< yours`, `=======`, `>>>>>>> built-in`) to resolve in the editor.
 
@@ -198,6 +208,6 @@ Each time ShipLean serves a prompt, it writes a `prompt_serving` row: project, p
 
 - `PromptFilesBlock` writes the `## Files` section. `prompt_file` is `PromptFileTools`, which reads through `IPromptFileReads`.
 - `IConnectedAgent` (`RequestConnectedAgent`) is the one place that names the agent. Resolution off a request takes the person from `PromptRequest.UserId`.
-- Routes (`ProjectPromptsController`, `api/projects/{id}/prompts`): `GET` (page), `GET {prompt}/history`, `GET {prompt}/assembled?agent=`, `POST {prompt}/versions`, `POST {prompt}/use-built-in`, `POST {prompt}/versions/{number}/use`, `POST {prompt}/update/keep`. Reading routes need a member, writing routes an admin. The page's usage posts are `POST api/projects/{id}/usage/prompts-opened`, `…/prompts-search-picked` and `…/prompt-customize-opened` in `ProjectUsageController`.
+- Routes (`ProjectPromptsController`, `api/projects/{id}/prompts`): `GET` (page), `GET mark` (`{ count }`: the prompts waiting on a built-in change; 0 unless the caller is an admin), `GET {prompt}/history`, `GET {prompt}/assembled?agent=`, `POST {prompt}/versions`, `POST {prompt}/use-built-in`, `POST {prompt}/versions/{number}/use`, `POST {prompt}/update/keep`. Reading routes need a member, writing routes an admin. The page's usage posts are `POST api/projects/{id}/usage/prompts-opened`, `…/prompts-search-picked` and `…/prompt-customize-opened` in `ProjectUsageController`.
 - Tables (`db/migrations/202611211200_prompts_versions.sql`): `prompt_built_in`, `prompt_version`, `project_prompt`, `prompt_serving`. `202612310900_prompts_files.sql` adds `files` to the first two and `file` to `prompt_serving`.
 - Analytics: `prompts.opened`, `prompt.file_opened`, `prompt.customize_opened`, `prompt.saved`, `prompt.update_applied`, `prompt.update_kept`, `prompt.built_in_used`, `prompt.version_restored`. How to read them each week is in [analytics.md](analytics.md#prompts-weekly).

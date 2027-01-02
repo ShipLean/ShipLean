@@ -41,6 +41,9 @@ public sealed class PromptsAdminPage(IPage page)
 
     public ILocator Save => page.GetByTestId(PromptsTestIds.EditorSave);
 
+    // "I have taken in the ShipLean update", there only while the edited text is behind the built-in.
+    public ILocator TookInTick => page.GetByTestId(PromptsTestIds.EditorTookInTick);
+
     public ILocator SizeText => page.GetByTestId(PromptsTestIds.EditorSizeText);
 
     public ILocator Checks => page.GetByTestId(PromptsTestIds.Checks);

@@ -32,6 +32,9 @@ public sealed class ShellFrame(IPage page)
 
     public ILocator NavRetrosInsights => page.GetByTestId(ShellTestIds.NavRetrosInsights);
 
+    // The admin's count of prompts with a ShipLean update, on Ways of working.
+    public ILocator WaysOfWorkingMark => page.GetByTestId(ShellTestIds.NavWaysOfWorkingMark);
+
     public ILocator Crumbs => page.GetByTestId(ShellTestIds.Crumb);
 
     public static string BacklogPath(string key) => $"/p/{Uri.EscapeDataString(key)}/backlogs/stories";

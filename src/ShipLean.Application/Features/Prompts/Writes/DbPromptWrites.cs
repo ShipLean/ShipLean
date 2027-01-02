@@ -1,5 +1,6 @@
 using Dapper;
 using Npgsql;
+using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Contracts;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
@@ -59,10 +60,22 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
             throw ApiException.Validation("Send the prompt's files with the update.", "files");
         }
 
-        var files = sent ?? inUseFiles;
-        PromptTextRules.Changed(text, files, state.InUseText ?? builtInText, inUseFiles);
+        // An applied update takes the built-in in by itself, so the tick and the started-from version mean nothing to it.
+        var ticked = !isUpdate && PromptTextRules.TookIn(save.TookInBuiltIn, PromptVersionRef.OfBuiltIn(current).ToString(), fromPage: save.BasedOn is not null);
+        // The base of the version the text started from: the one in use, else the one the caller names (D7), else the built-in itself.
+        var startedFrom = state.InUseBaseHash;
+        if (!isUpdate && state.InUseId is null && save.FromVersion is { } from)
+        {
+            startedFrom = (await VersionAsync(connection, transaction, projectId, wire, from, cancellationToken)).BaseHash;
+        }
 
-        var baseHash = isUpdate ? current : state.InUseBaseHash ?? current;
+        var files = sent ?? inUseFiles;
+        if (!PromptTextRules.MayChangeNothing(ticked, state.InUseBaseHash, state.KeptHash, current))
+        {
+            PromptTextRules.Changed(text, files, state.InUseText ?? builtInText, inUseFiles);
+        }
+
+        var baseHash = isUpdate || ticked ? current : startedFrom ?? current;
         await connection.ExecuteAsync(new CommandDefinition(
             "INSERT INTO prompt_built_in (prompt, hash, text, files, first_seen_at) VALUES (@wire, @current, @builtInText, @builtInFiles::jsonb, @now) ON CONFLICT DO NOTHING",
             new { wire, current, builtInText, builtInFiles = PromptFileRules.ToJson(builtInFiles), now = clock.GetUtcNow().UtcDateTime },
@@ -77,10 +90,15 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
             """,
             new { versionId, projectId, wire, text, files = PromptFileRules.ToJson(files), baseHash, note, source = PromptKeys.ToWire(save.Source), agentName, by = currentUser.Id, now = clock.GetUtcNow().UtcDateTime },
             transaction, cancellationToken: cancellationToken));
-        await SetPointerAsync(connection, transaction, projectId, wire, versionId, clearKept: true, cancellationToken);
+        await SetPointerAsync(connection, transaction, projectId, wire, versionId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         usage.AddProperty(UsageProps.HasFiles, files.Count > 0);
-        return new PromptSavedDto(key, StatusFor(baseHash, current), number);
+        if (!isUpdate && startedFrom is not null && PromptWaitingRule.IsBehind(startedFrom, state.KeptHash, current))
+        {
+            usage.AddProperty(UsageProps.TookIn, ticked);
+        }
+
+        return new PromptSavedDto(key, StatusFor(baseHash, state.KeptHash, current), number);
     }
 
     public async Task<PromptSavedDto> UseBuiltInAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken = default)
@@ -94,7 +112,7 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
             throw ApiException.Conflict("This prompt already uses the built-in.");
         }
 
-        await SetPointerAsync(connection, transaction, projectId, wire, null, clearKept: false, cancellationToken);
+        await SetPointerAsync(connection, transaction, projectId, wire, null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new PromptSavedDto(key, PromptStatus.UsingBuiltIn, null);
     }
@@ -104,24 +122,26 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
         var wire = PromptKeys.ToWire(key);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await LockAsync(connection, transaction, projectId, wire, cancellationToken);
-        var version = await connection.QuerySingleOrDefaultAsync<VersionRow>(new CommandDefinition(
-            "SELECT id, base_hash AS BaseHash FROM prompt_version WHERE project_id = @projectId AND prompt = @wire AND number = @number",
-            new { projectId, wire, number }, transaction, cancellationToken: cancellationToken))
-            ?? throw ApiException.NotFound("There is no such version of this prompt.");
-        await SetPointerAsync(connection, transaction, projectId, wire, version.Id, clearKept: false, cancellationToken);
+        var state = await LockAsync(connection, transaction, projectId, wire, cancellationToken);
+        var version = await VersionAsync(connection, transaction, projectId, wire, number, cancellationToken);
+        await SetPointerAsync(connection, transaction, projectId, wire, version.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new PromptSavedDto(key, StatusFor(version.BaseHash, builtIns.Hash(key)), number);
+        return new PromptSavedDto(key, StatusFor(version.BaseHash, state.KeptHash, builtIns.Hash(key)), number);
     }
 
-    public async Task<PromptSavedDto> KeepMineAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken = default)
+    public async Task<PromptSavedDto> KeepMineAsync(Guid projectId, PromptKey key, string? builtIn = null, CancellationToken cancellationToken = default)
     {
         var wire = PromptKeys.ToWire(key);
         var current = builtIns.Hash(key);
+        if (builtIn is not null)
+        {
+            PromptTextRules.CurrentBuiltIn(builtIn, PromptVersionRef.OfBuiltIn(current).ToString(), "builtIn", fromPage: false);
+        }
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var state = await LockAsync(connection, transaction, projectId, wire, cancellationToken);
-        if (state.InUseId is null || state.InUseBaseHash == current || state.KeptHash == current)
+        if (state.InUseBaseHash is null || !PromptWaitingRule.IsBehind(state.InUseBaseHash, state.KeptHash, current))
         {
             throw ApiException.Conflict("There is no built-in change to keep.");
         }
@@ -133,7 +153,15 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
         return new PromptSavedDto(key, PromptStatus.Custom, state.InUseNumber);
     }
 
-    private static PromptStatus StatusFor(string baseHash, string current) => baseHash == current ? PromptStatus.Custom : PromptStatus.BuiltInUpdated;
+    private static PromptStatus StatusFor(string baseHash, string? keptHash, string current)
+        => PromptWaitingRule.IsBehind(baseHash, keptHash, current) ? PromptStatus.BuiltInUpdated : PromptStatus.Custom;
+
+    private static async Task<VersionRow> VersionAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, string wire, int number, CancellationToken cancellationToken)
+        => await connection.QuerySingleOrDefaultAsync<VersionRow>(new CommandDefinition(
+            "SELECT id, base_hash AS BaseHash FROM prompt_version WHERE project_id = @projectId AND prompt = @wire AND number = @number",
+            new { projectId, wire, number }, transaction, cancellationToken: cancellationToken))
+            ?? throw ApiException.NotFound("There is no such version of this prompt.");
 
     // Makes sure the project's row exists, then holds it for the rest of the transaction.
     private async Task<State> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, string wire, CancellationToken cancellationToken)
@@ -156,12 +184,12 @@ public sealed class DbPromptWrites(NpgsqlDataSource dataSource, IBuiltInPrompts 
         return new State(pointer.InUseId, version.Number, version.Text, PromptFileRules.FromJson(version.Files), version.BaseHash, pointer.KeptHash);
     }
 
-    private async Task SetPointerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, string wire, Guid? versionId, bool clearKept, CancellationToken cancellationToken)
+    private async Task SetPointerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid projectId, string wire, Guid? versionId, CancellationToken cancellationToken)
         => await connection.ExecuteAsync(new CommandDefinition(
             """
             UPDATE project_prompt
-            SET in_use_version_id = @versionId, kept_built_in_hash = CASE WHEN @clearKept THEN NULL ELSE kept_built_in_hash END, updated_by = @by, updated_at = @now
+            SET in_use_version_id = @versionId, updated_by = @by, updated_at = @now
             WHERE project_id = @projectId AND prompt = @wire
             """,
-            new { versionId, clearKept, by = currentUser.Id, now = clock.GetUtcNow().UtcDateTime, projectId, wire }, transaction, cancellationToken: cancellationToken));
+            new { versionId, by = currentUser.Id, now = clock.GetUtcNow().UtcDateTime, projectId, wire }, transaction, cancellationToken: cancellationToken));
 }

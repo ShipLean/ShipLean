@@ -10,5 +10,6 @@ public interface IPromptWrites
 
     Task<PromptSavedDto> UseVersionAsync(Guid projectId, PromptKey key, int number, CancellationToken cancellationToken = default);
 
-    Task<PromptSavedDto> KeepMineAsync(Guid projectId, PromptKey key, CancellationToken cancellationToken = default);
+    // builtIn: the built-in@ ref the caller saw the change against. Null skips the check.
+    Task<PromptSavedDto> KeepMineAsync(Guid projectId, PromptKey key, string? builtIn = null, CancellationToken cancellationToken = default);
 }

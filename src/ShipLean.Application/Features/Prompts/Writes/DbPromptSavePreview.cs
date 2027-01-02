@@ -9,24 +9,31 @@ using ShipLean.Contracts.Prompts;
 namespace ShipLean.Application.Features.Prompts.Writes;
 
 // C3: what save_prompt would write, without writing. The rules are the save's (PromptTextRules) in the save's order: note (only its
-// 200-character limit; a blank note is allowed, D20), text, expected, then "Nothing changed". It reads the version in use without the lock; the save checks `expected` again under the lock.
+// 200-character limit; a blank note is allowed, D20), text, expected, the ticked built-in, then "Nothing changed". It reads the version in use without the lock; the save checks `expected` again under the lock.
 public sealed class DbPromptSavePreview(NpgsqlDataSource dataSource, IBuiltInPrompts builtIns) : IPromptSavePreview
 {
-    private sealed record Current(int? InUseNumber, string? InUseText, string? InUseFiles, int MaxNumber);
+    private sealed record Current(int? InUseNumber, string? InUseText, string? InUseFiles, string? InUseBaseHash, string? KeptHash, int MaxNumber);
 
-    private sealed record InUse(int? Number, string Text, IReadOnlyList<PromptFile> Files, int MaxNumber);
+    private sealed record InUse(int? Number, string Text, IReadOnlyList<PromptFile> Files, string? BaseHash, string? KeptHash, int MaxNumber);
 
     public async Task<PromptSavePreviewDto> PreviewAsync(
-        Guid projectId, PromptKey key, string text, string note, PromptBase expected, IReadOnlyList<PromptFile>? files = null, CancellationToken cancellationToken = default)
+        Guid projectId, PromptKey key, string text, string note, PromptBase expected, IReadOnlyList<PromptFile>? files = null,
+        string? tookInBuiltIn = null, CancellationToken cancellationToken = default)
     {
         PromptTextRules.Note(note);
         var normalised = PromptTextRules.Text(text);
         var sent = files is null ? null : PromptFileRules.Check(files);
 
         var current = await InUseAsync(projectId, key, cancellationToken);
-        PromptTextRules.Expected(expected, current.Number);
+        var currentHash = builtIns.Hash(key);
+        var currentRef = PromptVersionRef.OfBuiltIn(currentHash).ToString();
+        PromptTextRules.Expected(expected, current.Number, currentRef, fromPage: false);
+        var ticked = PromptTextRules.TookIn(tookInBuiltIn, currentRef, fromPage: false);
         var next = sent ?? current.Files;
-        PromptTextRules.Changed(normalised, next, current.Text, current.Files);
+        if (!PromptTextRules.MayChangeNothing(ticked, current.BaseHash, current.KeptHash, currentHash))
+        {
+            PromptTextRules.Changed(normalised, next, current.Text, current.Files);
+        }
 
         return new PromptSavePreviewDto(
             key, current.Number, current.MaxNumber + 1, PromptDiff.Patch(current.Text, normalised), Encoding.UTF8.GetByteCount(normalised),
@@ -85,6 +92,8 @@ public sealed class DbPromptSavePreview(NpgsqlDataSource dataSource, IBuiltInPro
                 (SELECT v.number FROM project_prompt p JOIN prompt_version v ON v.id = p.in_use_version_id WHERE p.project_id = @projectId AND p.prompt = @wire) AS InUseNumber,
                 (SELECT v.text FROM project_prompt p JOIN prompt_version v ON v.id = p.in_use_version_id WHERE p.project_id = @projectId AND p.prompt = @wire) AS InUseText,
                 (SELECT v.files::text FROM project_prompt p JOIN prompt_version v ON v.id = p.in_use_version_id WHERE p.project_id = @projectId AND p.prompt = @wire) AS InUseFiles,
+                (SELECT v.base_hash FROM project_prompt p JOIN prompt_version v ON v.id = p.in_use_version_id WHERE p.project_id = @projectId AND p.prompt = @wire) AS InUseBaseHash,
+                (SELECT kept_built_in_hash FROM project_prompt WHERE project_id = @projectId AND prompt = @wire) AS KeptHash,
                 (SELECT COALESCE(MAX(number), 0) FROM prompt_version WHERE project_id = @projectId AND prompt = @wire) AS MaxNumber
             """,
             new { projectId, wire = PromptKeys.ToWire(key) }, cancellationToken: cancellationToken));
@@ -92,6 +101,8 @@ public sealed class DbPromptSavePreview(NpgsqlDataSource dataSource, IBuiltInPro
             current.InUseNumber,
             current.InUseText ?? PromptTextRules.Normalised(builtIns.Text(key)),
             current.InUseFiles is { } json ? PromptFileRules.FromJson(json) : PromptFileRules.Normalised(builtIns.Files(key)),
+            current.InUseBaseHash,
+            current.KeptHash,
             current.MaxNumber);
     }
 }

@@ -88,6 +88,7 @@ export const PROMPT_WARNING_KINDS = [
   'placeholderUnknown',
   'unknownTag',
   'placeholderInFile',
+  'updateWaiting',
 ] as const;
 export type PromptWarningKind = (typeof PROMPT_WARNING_KINDS)[number];
 
@@ -110,6 +111,20 @@ export interface PromptSavePreviewDto {
   fileChanges: PromptFileChangeDto[];
 }
 
+/** How many prompts wait on an admin for a built-in change; 0 for everyone else. */
+export interface PromptMarkDto {
+  count: number;
+}
+
+/** The built-in change a version has not taken in. */
+export interface PromptWaitingDto {
+  changedLabel: string;
+  /** Empty when only files changed. */
+  patch: string;
+  /** Every built-in file that changed. */
+  fileChanges: PromptFileChangeDto[];
+}
+
 /** The version in use, else the newest. */
 export interface PromptCustomDto {
   number: number;
@@ -124,6 +139,8 @@ export interface PromptCustomDto {
   files: PromptFileDto[];
   /** The files of the built-in this version started from. */
   baseFiles: PromptFileDto[];
+  /** Set when this version is behind the current built-in and that change is not kept, in use or not. */
+  waiting: PromptWaitingDto | null;
 }
 
 export interface PromptUpdateDto {
@@ -252,6 +269,10 @@ export interface PromptSaveDto {
   basedOn?: string | null;
   /** The `builtInRef` an update was reviewed against. */
   builtIn?: string | null;
+  /** The `builtInRef` ticked as taken in; null or left out when unticked. */
+  tookInBuiltIn?: string | null;
+  /** The version the text started from while the built-in is in use. */
+  fromVersion?: number | null;
 }
 
 export interface PromptSavedDto {
@@ -267,6 +288,11 @@ const promptPath = (projectId: string, key: PromptKey) =>
 /** GET api/projects/{id}/prompts: every prompt, grouped by stage. */
 export function getPrompts(projectId: string): Promise<PromptsPageDto> {
   return api.get<PromptsPageDto>(promptsPath(projectId));
+}
+
+/** GET …/prompts/mark: the count for the menu's dot. */
+export function getPromptMark(projectId: string): Promise<PromptMarkDto> {
+  return api.get<PromptMarkDto>(`${promptsPath(projectId)}/mark`);
 }
 
 /** GET …/prompts/{prompt}/history: every version, newest first. */

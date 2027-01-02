@@ -10,6 +10,14 @@ internal static class PromptArgs
 {
     public const string BuiltIn = "built-in";
 
+    // How an agent takes a waiting update in with save_prompt, said in the descriptions of the tools it reads. A file left out of the save is
+    // kept, so a description that only mentioned merged_text would lose the built-in's file changes.
+    public const string HowToTakeIn =
+        "To take an update in: first settle every conflict marker in the merged texts and every `update.files` entry with a `needs_you`. Then call "
+        + "save_prompt with `update.merged_text` as `text`, each `update.files` entry's `merged_text` in `files` under its name, and `update.built_in` "
+        + "as `took_in_built_in`. An entry whose `merged_text` is null is a file to drop: put its name in `remove_files` if the version in use has it. "
+        + "A file you leave out of all of these is kept as it is.";
+
     public static string ValidKeys { get; } = string.Join(", ", Enum.GetValues<PromptKey>().Select(PromptKeys.ToWire));
 
     public static PromptKey Key(string? prompt)
@@ -37,6 +45,20 @@ internal static class PromptArgs
                 return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : throw invalid;
             default:
                 throw invalid;
+        }
+    }
+
+    // A built-in a caller names: a built-in@ ref, and the current one. The write checks it again; this names the MCP argument in the error.
+    public static void CurrentBuiltIn(string builtIn, string currentHash, string argument)
+    {
+        if (!PromptVersionRef.TryParse(builtIn, out var parsed) || parsed.BuiltIn is null)
+        {
+            throw ApiException.Validation($"{argument} names a built-in as built-in@ and 8 characters, such as built-in@1a2b3c4d: pass update.built_in from prompts.", argument);
+        }
+
+        if (builtIn != PromptVersionRef.OfBuiltIn(currentHash).ToString())
+        {
+            throw ApiException.Conflict("The built-in changed since you read it. Read the prompt again with prompts, then retry.", argument);
         }
     }
 

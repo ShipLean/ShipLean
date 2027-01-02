@@ -81,6 +81,9 @@ public static class UsageProps
     // Whether the version saved on the web has files, on prompt.saved: true or false.
     public const string HasFiles = "has_files";
 
+    // Whether a save of a version with a waiting built-in change was ticked as having taken it in, on prompt.saved: true or false.
+    public const string TookIn = "took_in";
+
     // The mode of the agent session that finished (implement, propose, demo, design or ritual), on agent_session.finished, so a
     // ritual's runs compare with sessions on work items.
     public const string AgentMode = "agent_mode";

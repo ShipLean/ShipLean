@@ -170,12 +170,13 @@ public static class UsageEventNames
     public const string PromptVersionRestored = "prompt.version_restored";
     public const string PromptUpdateKept = "prompt.update_kept";
 
-    // Prompts over MCP (SHIP-2231 C5): the tools prompts, save_prompt and use_prompt_version. An applied save or pointer move also
-    // self-emits the web event above (prompt.saved, prompt.built_in_used, prompt.version_restored) with surface mcp.
+    // Prompts over MCP (SHIP-2231 C5): the tools prompts, save_prompt, use_prompt_version and keep_prompt. An applied save, pointer move or
+    // keep also self-emits the web event above (prompt.saved, prompt.built_in_used, prompt.version_restored, prompt.update_kept) with surface mcp.
     public const string PromptsMcpRead = "prompts.mcp_read";
     public const string PromptMcpSaveCalled = "prompt.mcp_save_called";
     public const string PromptMcpVersionUsed = "prompt.mcp_version_used";
     public const string PromptFileOpened = "prompt.file_opened";
+    public const string PromptMcpKeepCalled = "prompt.mcp_keep_called";
 
     // Project settings over MCP: the tools project_settings, update_project_settings and check_youtube_channel. An applied change also self-emits
     // the event the settings page counts (project.settings_changed, project_youtube.changed and the like) with surface mcp.

@@ -79,17 +79,20 @@ export function ChangedPart(props: {
   );
 }
 
-// `needsYou` is left out in Your changes; in an update it is null for a file that applies cleanly.
+// `needsYou` is set for an update to apply, null for a file that applies cleanly. `builtIn` says the change is the
+// built-in's own where nothing is applied, as in the editor.
 function FileChange({
   file,
   needsYou,
+  builtIn,
 }: {
   file: PromptFileChangeDto;
   needsYou?: PromptFileNeedsYou | null;
+  builtIn?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const update = needsYou !== undefined;
-  const isNew = update && file.change === 'added';
+  const isNew = (update || builtIn === true) && file.change === 'added';
   let body: ReactNode = <PatchView patch={file.patch} testId={ids.fileChangeDiff} />;
   if (file.change === 'removed') body = null;
   else if (file.change === 'changed' && file.patch === '') {
@@ -136,6 +139,11 @@ function FileChange({
 /** Your changes to each file. */
 export function FileChanges({ changes }: { changes: PromptFileChangeDto[] }) {
   return changes.map((file) => <FileChange key={file.name} file={file} />);
+}
+
+/** The built-in's change to each file, with nothing said about applying it. */
+export function BuiltInChanges({ changes }: { changes: PromptFileChangeDto[] }) {
+  return changes.map((file) => <FileChange key={file.name} file={file} builtIn />);
 }
 
 /** The built-in's change to each file, saying which apply cleanly and which need you. */

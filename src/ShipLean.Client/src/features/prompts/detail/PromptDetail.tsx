@@ -98,10 +98,20 @@ export function PromptDetail({
     custom !== null && (custom.inUse || prompt.status === 'usingBuiltIn')
       ? custom.files
       : prompt.builtInFiles;
-  const open = (state: Omit<EditorState, 'inUseRef' | 'builtInRef'>) => {
+  const open = (
+    state: Omit<EditorState, 'inUseRef' | 'builtInRef' | 'waiting' | 'fromVersion'>,
+  ) => {
     if (editor !== null) return;
     void promptCustomizeOpened(projectId, prompt.key).catch(() => undefined);
-    openEditor({ ...state, inUseRef: prompt.inUseRef, builtInRef: prompt.builtInRef });
+    // Apply and edit already takes the change in, so only a plain edit asks about it.
+    const plain = state.source === 'editor';
+    openEditor({
+      ...state,
+      inUseRef: prompt.inUseRef,
+      builtInRef: prompt.builtInRef,
+      waiting: plain ? (custom?.waiting ?? null) : null,
+      fromVersion: plain && prompt.status === 'usingBuiltIn' ? (custom?.number ?? null) : null,
+    });
   };
   const applyAndEdit = () => {
     if (prompt.update !== null)

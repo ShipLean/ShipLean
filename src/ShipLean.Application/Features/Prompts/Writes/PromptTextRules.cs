@@ -1,12 +1,13 @@
 using System.Text;
 using ShipLean.Application.Features.Prompts.Sections;
+using ShipLean.Application.Features.Prompts.Updates;
 using ShipLean.Contracts.Errors;
 using ShipLean.Contracts.Prompts;
 
 namespace ShipLean.Application.Features.Prompts.Writes;
 
 // The rules a save checks, shared by DbPromptWrites and DbPromptSavePreview so both throw the same errors in the same order (C2, C3):
-// Note (only its length: a blank note is allowed, D20), Text, Expected, then Changed.
+// Note (only its length: a blank note is allowed, D20), Text, Expected, the ticked built-in (TookIn), then Changed.
 internal static class PromptTextRules
 {
     private const int MaxTextBytes = 65_536;
@@ -111,6 +112,37 @@ internal static class PromptTextRules
             throw ApiException.Conflict($"The built-in changed since you {since}");
         }
     }
+
+    // Whether the save was ticked as having taken the built-in in; an unticked save names none.
+    public static bool TookIn(string? builtInRef, string currentRef, bool fromPage)
+    {
+        if (builtInRef is null)
+        {
+            return false;
+        }
+
+        CurrentBuiltIn(builtInRef, currentRef, "tookInBuiltIn", fromPage);
+        return true;
+    }
+
+    // The built-in a caller names: a built-in@ ref, and the current one. The page keeps the ref it opened with, so only a reload helps it.
+    public static void CurrentBuiltIn(string builtInRef, string currentRef, string field, bool fromPage)
+    {
+        if (!PromptVersionRef.TryParse(builtInRef, out var parsed) || parsed.BuiltIn is null)
+        {
+            throw ApiException.Validation("Name the built-in as built-in@ and 8 characters, such as built-in@1a2b3c4d.", field);
+        }
+
+        if (builtInRef != currentRef)
+        {
+            var since = fromPage ? "opened this prompt. Copy what you need, then reload." : "read it. Read the prompt again, then retry.";
+            throw ApiException.Conflict($"The built-in changed since you {since}");
+        }
+    }
+
+    // A ticked save of a waiting version in use may change nothing: the update was already merged in by hand.
+    public static bool MayChangeNothing(bool ticked, string? inUseBaseHash, string? keptHash, string currentHash)
+        => ticked && inUseBaseHash is not null && PromptWaitingRule.IsBehind(inUseBaseHash, keptHash, currentHash);
 
     // A save with files changes nothing only when both the files (names, texts and order) and the text are those in use.
     public static void Changed(string text, IReadOnlyList<PromptFile> files, string inUse, IReadOnlyList<PromptFile> inUseFiles)

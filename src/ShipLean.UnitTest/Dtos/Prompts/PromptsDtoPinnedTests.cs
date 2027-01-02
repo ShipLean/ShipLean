@@ -51,6 +51,12 @@ public class PromptsDtoPinnedTests
     }
 
     [Test]
+    public void Mark_WhenRoundTripped_ShouldMatchTheFixture()
+    {
+        ProjectDtoFixture.SurvivesRoundTrip<PromptMarkDto>(Read("prompt-mark.json")).ShouldBeTrue();
+    }
+
+    [Test]
     public void Page_WhenFixture_ShouldCountCustomsAndCarryUpdateOnlyWhenBuiltInUpdated()
     {
         var page = Read("prompts-page.json");
@@ -67,6 +73,11 @@ public class PromptsDtoPinnedTests
             if (status == "builtIn")
             {
                 prompt["custom"].ShouldBeNull();
+            }
+
+            if (status == "builtInUpdated")
+            {
+                prompt["custom"]!["waiting"]!["patch"]!.GetValue<string>().ShouldBe(prompt["update"]!["patch"]!.GetValue<string>());
             }
         }
 

@@ -18,6 +18,7 @@ import { EditorChecks } from './EditorChecks';
 import { checkPrompt } from './promptChecks';
 import { SideHeading } from './SideHeading';
 import { SizeMeter } from './SizeMeter';
+import { TookInBox } from './TookInBox';
 
 type EditorTab = 'edit' | 'preview' | 'changes';
 
@@ -62,7 +63,7 @@ export function PromptEditor(props: {
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { projectId, prompt, rules, state, onClose, onDirtyChange } = props;
-  const { initialText, initialFiles, source } = state;
+  const { initialText, initialFiles, source, waiting, fromVersion } = state;
   const [text, setText] = useState(initialText);
   const [files, showFiles] = useState(() => draftsOf(state));
   // The newest drafts, ahead of the render: Ctrl/⌘+S right after a key must send that key.
@@ -76,6 +77,7 @@ export function PromptEditor(props: {
   // The ids in the order the last save sent them, to find the file a refusal names.
   const [sentIds, setSentIds] = useState<number[]>([]);
   const [note, setNote] = useState('');
+  const [tookIn, setTookIn] = useState(false);
   const [tab, setTab] = useState<EditorTab>('edit');
   const [leaving, setLeaving] = useState(false);
   const save = useSavePromptVersion(projectId, prompt.key);
@@ -102,9 +104,12 @@ export function PromptEditor(props: {
     checks.canSave;
   const differs = (drafts: readonly FileDraft[]) =>
     text !== inUseText || !sameFiles(drafts, inUseFiles);
+  // The tick is itself a change, but only to the version in use: with the built-in in use, the ordinary rule holds.
+  const worthSaving = (drafts: readonly FileDraft[]) =>
+    differs(drafts) || (tookIn && fromVersion === null);
   const savable = (drafts: readonly FileDraft[]) =>
-    textAllows && differs(drafts) && filesBlocker(drafts, rules) === null;
-  const canSave = textAllows && differs(files) && blocker === null;
+    textAllows && worthSaving(drafts) && filesBlocker(drafts, rules) === null;
+  const canSave = textAllows && worthSaving(files) && blocker === null;
   // An update can end as what is in use, after Keep or Remove. Save is then off, and this says why.
   const nothingToSave =
     source === 'builtInUpdate' &&
@@ -163,6 +168,8 @@ export function PromptEditor(props: {
         files: drafts.map((f) => ({ name: f.name, text: f.text })),
         basedOn: state.inUseRef,
         ...(source === 'builtInUpdate' ? { builtIn: state.builtInRef } : {}),
+        ...(tookIn ? { tookInBuiltIn: state.builtInRef } : {}),
+        ...(fromVersion === null ? {} : { fromVersion }),
       },
       {
         onSuccess: onClose,
@@ -319,6 +326,14 @@ export function PromptEditor(props: {
         data-testid={ids.editorFooter}
         className="sticky bottom-0 z-10 grid gap-1 border-t border-edge bg-canvas px-3 py-2"
       >
+        {waiting === null ? null : (
+          <TookInBox
+            waiting={waiting}
+            ticked={tookIn}
+            paused={fromVersion !== null}
+            onTick={setTookIn}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <input
             data-testid={ids.editorNote}

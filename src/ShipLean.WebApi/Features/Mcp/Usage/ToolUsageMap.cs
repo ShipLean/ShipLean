@@ -80,6 +80,7 @@ public static class ToolUsageMap
         ["save_prompt"] = UsageEventNames.PromptMcpSaveCalled,
         ["use_prompt_version"] = UsageEventNames.PromptMcpVersionUsed,
         ["prompt_file"] = UsageEventNames.PromptFileOpened,
+        ["keep_prompt"] = UsageEventNames.PromptMcpKeepCalled,
         ["project_settings"] = UsageEventNames.ProjectSettingsMcpRead,
         ["update_project_settings"] = UsageEventNames.ProjectSettingsMcpUpdateCalled,
         ["check_youtube_channel"] = UsageEventNames.ProjectYouTubeMcpCheckCalled,
