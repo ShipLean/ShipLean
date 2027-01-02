@@ -2,6 +2,10 @@
 
 Findings counts what people and agents use in an app and shows the counts in this ShipLean project. `@shiplean/findings` counts what people do in a web app. `ShipLean.Findings.Mcp` counts the tool calls of an ASP.NET Core MCP server. Add what the app needs.
 
+## Turn it on
+
+`enabled` in this answer false means this project doesn't collect. `ask` the owner first. A project admin then turns it on in Settings, or with `update_project_settings` (`findings_enabled`, `findings_app_name`).
+
 ## The app's name
 
 Both take the app's name. It must be the app name in this project's Settings (capitals don't matter); `findings_report` answers it as `app`. Write it as a constant, the same in web, server and every installation. Never build it from a host name or environment: installations are told apart by host.
@@ -108,3 +112,7 @@ A check by hand sends real counts, and a name stays for good, so use the final n
 - Web: use a feature and wait 10 seconds. The network panel shows a POST to `/v1/findings` answered `204`. 404 means the app name doesn't match. After a failure the library pauses, so reload once fixed.
 - Server: call a tool and wait 10 seconds. A failure logs `Findings can't be sent` at Information level, so let `ShipLean.Findings.Mcp` log at that level. Restart once fixed.
 - Then look at the project's Findings page.
+
+## Write it down
+
+Add a line to the app's `AGENTS.md`: it counts use with Findings, which file to call, and where the names are listed. The next plan looks there.

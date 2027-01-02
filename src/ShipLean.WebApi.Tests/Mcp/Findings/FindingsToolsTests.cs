@@ -35,7 +35,7 @@ public class FindingsToolsTests : McpFixture
     }
 
     [Test]
-    public async Task FindingsTools_WhenFindingsIsOff_ShouldAnswerFindingsDisabled()
+    public async Task FindingsTools_WhenFindingsIsOff_ShouldAnswerTheGuideAndRefuseTheReport()
     {
         await SetFindingsAsync(SeedIds.Projects.Ship, "Ship App", enabled: true);
         (await ErrorCodesAsync("SHIP")).ShouldBe([null, null]);
@@ -43,7 +43,7 @@ public class FindingsToolsTests : McpFixture
 
         var codes = await ErrorCodesAsync("SHIP");
 
-        codes.ShouldBe([ApiErrorCodes.FindingsDisabled, ApiErrorCodes.FindingsDisabled]);
+        codes.ShouldBe([null, ApiErrorCodes.FindingsDisabled]);
     }
 
     // Findings is on for PART, so only membership can refuse.

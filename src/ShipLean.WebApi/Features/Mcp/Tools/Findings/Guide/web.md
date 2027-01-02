@@ -1,5 +1,7 @@
 # Findings: counting what people do
 
+If the app already calls the library from a file of its own, call that file and add names the way it does. Otherwise:
+
 ```ts
 import { findings } from '@shiplean/findings'; // npm install @shiplean/findings
 

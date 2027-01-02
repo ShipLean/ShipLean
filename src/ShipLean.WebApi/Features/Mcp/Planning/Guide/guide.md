@@ -75,6 +75,8 @@ Answer it for every Feature before you break the work down. Propose one measure,
 - Send it as `feature.measure` in `capture_plan`, which refuses a Feature that has none, or set it earlier with `create_feature` or `refine_work_item`.
 - It has five parts, each one line: `what` is counted, where it stands `today`, the `target`, `by` when, and the `source` the number comes from. Decide all five now: a placeholder is refused.
 - When the number needs tracking that isn't there yet, adding that tracking is a task in the plan, and `source` names where it will show.
+- **Count with what the project already has.** Its agent instructions (such as `AGENTS.md`) and docs say how it counts use and how to add a count. Follow them, and put what they say in the brief of the task that adds one.
+- **No notes on analytics?** Look in the code for a library that sends usage events, and use that. If there is none, call `findings_guide` with the project: Findings is ShipLean's own feature counter, and the guide says how to measure with it and how to add it to an app that doesn't have it.
 - Work with no usage to count, such as a refactor or docs, gets a yes or no check: `what` "The build takes under 5 minutes", `today` "No", `target` "Yes", with its date and where you look.
 - When an existing Feature only has a Measure line in its description, start from that line and set the field.
 
